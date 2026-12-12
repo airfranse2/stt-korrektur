@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="de" data-design="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STT-Korrektur</title>
+<script>try { document.documentElement.dataset.design = localStorage.getItem("design") || "system"; } catch (e) {}</script>
+<style>
+/* ===== Fluent-2-Stil (nach dem Designkonzept „Ticketsystem“) ===== */
+:root {
+  --bg:#f5f5f5; --karte:#fff; --text:#242424; --text2:#616161; --linie:#e0e0e0; --feld:#fff; --feldrand:#d1d1d1; --feldunten:#8a8a8a;
+  --marke:#0f6cbd; --marke-hover:#115ea3; --marke-hell:#ebf3fc; --gut:#107c10; --gut-bg:#f1faf1; --schlecht:#c50f1f; --schlecht-bg:#fdf3f4;
+  --warn:#bc4b09; --warn-bg:#fff9f5; --grau-bg:#f0f0f0; --hover:#f5f5f5;
+  --schatten: 0 0 2px rgba(0,0,0,.12), 0 2px 4px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) { html[data-design="system"] { color-scheme: dark;
+  --bg:#1f1f1f; --karte:#292929; --text:#fff; --text2:#adadad; --linie:#3d3d3d; --feld:#1f1f1f; --feldrand:#5c5c5c; --feldunten:#adadad;
+  --marke:#479ef5; --marke-hover:#62abf5; --marke-hell:#0f2a44; --gut:#54b054; --gut-bg:#052505; --schlecht:#dc626d; --schlecht-bg:#3b0509;
+  --warn:#faa06b; --warn-bg:#411200; --grau-bg:#333; --hover:#333; --schatten: 0 0 2px rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.4); } }
+html[data-design="dunkel"] { color-scheme: dark;
+  --bg:#1f1f1f; --karte:#292929; --text:#fff; --text2:#adadad; --linie:#3d3d3d; --feld:#1f1f1f; --feldrand:#5c5c5c; --feldunten:#adadad;
+  --marke:#479ef5; --marke-hover:#62abf5; --marke-hell:#0f2a44; --gut:#54b054; --gut-bg:#052505; --schlecht:#dc626d; --schlecht-bg:#3b0509;
+  --warn:#faa06b; --warn-bg:#411200; --grau-bg:#333; --hover:#333; --schatten: 0 0 2px rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.4); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--marke); }
+
+/* Kopfzeile */
+.kopfzeile { background: var(--karte); border-bottom: 1px solid var(--linie); display: flex; align-items: center; gap: 24px;
+  padding: 0 20px; height: 50px; position: sticky; top: 0; z-index: 20; }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.logo i { width: 24px; height: 24px; border-radius: 5px; background: var(--marke); color: #fff; font-style: normal; display: grid; place-items: center; font-size: 13px; }
+.logo small { color: var(--text2); font-weight: 400; font-size: 12px; }
+.haupt-nav { display: flex; gap: 4px; height: 100%; overflow-x: auto; }
+.haupt-nav button { background: none; border: 0; color: var(--text2); font: inherit; padding: 0 10px; cursor: pointer; position: relative; white-space: nowrap; }
+.haupt-nav button:hover { color: var(--text); }
+.haupt-nav button.an { color: var(--text); font-weight: 600; }
+.haupt-nav button.an:after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 2px; background: var(--marke); }
+.kopfzeile .rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.zahl { background: var(--schlecht); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 600; margin-left: 5px; }
+
+main { padding: 16px 20px 40px; max-width: 1320px; margin: 0 auto; }
+.titelzeile { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.titelzeile h2 { font-size: 22px; margin: 0; font-weight: 600; }
+.titelzeile .rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.banner { background: var(--warn-bg); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: 6px; padding: 8px 12px; margin: 10px 20px 0; }
+
+/* Karten */
+.karte { background: var(--karte); border-radius: 8px; box-shadow: var(--schatten); margin-bottom: 12px; }
+.karte-kopf { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; min-height: 52px; }
+.karte.klappbar > .karte-kopf { cursor: pointer; }
+.karte-kopf h3 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.karte-kopf .info { color: var(--text2); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.karte-kopf .aktionen { margin-left: auto; display: flex; gap: 4px; align-items: center; flex: none; }
+.karte-inhalt { padding: 0 16px 14px; }
+.karte.zu > .karte-inhalt { display: none; }
+.klapp { width: 30px; height: 30px; border-radius: 4px; display: grid; place-items: center; color: var(--text2); border: 0; background: none; cursor: pointer; }
+.klapp:hover { background: var(--hover); color: var(--text); }
+.klapp svg { width: 14px; height: 14px; transition: transform .15s; }
+.karte.zu .klapp svg { transform: rotate(-90deg); }
+
+/* Knöpfe */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--feldrand); background: var(--karte); color: var(--text);
+  border-radius: 4px; padding: 4px 12px; min-height: 32px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--hover); }
+.btn.primaer { background: var(--marke); border-color: var(--marke); color: #fff; }
+.btn.primaer:hover { background: var(--marke-hover); }
+html[data-design="dunkel"] .btn.primaer { background: #115ea3; border-color: #115ea3; }
+.btn.subtil { border-color: transparent; background: transparent; }
+.btn.subtil:hover { background: var(--hover); }
+.btn.klein { min-height: 26px; padding: 1px 8px; font-size: 12.5px; }
+.btn.plus { width: 30px; min-height: 30px; padding: 0; font-size: 20px; font-weight: 400; border-color: transparent; background: transparent; }
+.btn.plus:hover { background: var(--hover); }
+.btn.gefahr { color: var(--schlecht); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* Badges, Chips */
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 0 8px; font-size: 11.5px; font-weight: 600; border: 1px solid; line-height: 18px; white-space: nowrap; }
+.b-gut { color: var(--gut); background: var(--gut-bg); border-color: color-mix(in srgb, var(--gut) 35%, transparent); }
+.b-schlecht { color: var(--schlecht); background: var(--schlecht-bg); border-color: color-mix(in srgb, var(--schlecht) 35%, transparent); }
+.b-warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.b-marke { color: var(--marke); background: var(--marke-hell); border-color: color-mix(in srgb, var(--marke) 35%, transparent); }
+.b-grau { color: var(--text2); background: var(--grau-bg); border-color: var(--linie); }
+.filterleiste { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.fchip { border: 1px solid var(--linie); background: var(--karte); color: var(--text); border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.fchip:hover { background: var(--hover); }
+.fchip.an { background: var(--marke-hell); color: var(--marke); border-color: color-mix(in srgb, var(--marke) 45%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--feldrand); border-radius: 999px; padding: 1px 9px; font-size: 12.5px;
+  background: var(--karte); color: var(--text); font-family: inherit; cursor: pointer; }
+.chip:hover { background: var(--hover); }
+.chip.aus { color: var(--text2); text-decoration: line-through; border-style: dashed; }
+.chip.an { background: var(--marke-hell); border-color: var(--marke); }
+.chip .x { color: var(--text2); font-size: 14px; line-height: 1; }
+.chip .x:hover { color: var(--schlecht); }
+
+/* Formulare */
+.hinweis { color: var(--text2); font-size: 12.5px; }
+label.feldname, .feldname { display: block; font-weight: 600; font-size: 13px; margin: 0 0 4px; }
+.feld { margin-bottom: 12px; }
+input[type=text], input[type=number], input[type=search], select, textarea {
+  width: 100%; padding: 5px 9px; min-height: 32px; border: 1px solid var(--feldrand); border-bottom-color: var(--feldunten); border-radius: 4px;
+  background: var(--feld); color: var(--text); font: inherit; }
+input:focus, select:focus, textarea:focus { outline: none; border-bottom: 2px solid var(--marke); }
+textarea { resize: vertical; }
+input[type=range] { accent-color: var(--marke); }
+input[type=checkbox] { accent-color: var(--marke); width: 16px; height: 16px; margin: 0; vertical-align: -3px; }
+.zeile { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--linie); }
+.zeile:first-child { border-top: 0; }
+.zeile .mitte { flex: 1; min-width: 0; }
+.zeile .titel { font-weight: 600; }
+.schalter { position: relative; width: 40px; height: 20px; flex: none; display: inline-block; }
+.schalter input { opacity: 0; width: 0; height: 0; position: absolute; }
+.schalter span { position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--text2); background: transparent; cursor: pointer; transition: .15s; }
+.schalter span:before { content: ""; position: absolute; width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: var(--text2); transition: .15s; }
+.schalter input:checked + span { background: var(--marke); border-color: var(--marke); }
+.schalter input:checked + span:before { transform: translateX(20px); background: #fff; }
+.schalter input:disabled + span { opacity: .4; cursor: default; }
+.gespeichert { color: var(--gut); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.segment { display: inline-flex; border: 1px solid var(--feldrand); border-radius: 4px; overflow: hidden; }
+.segment button { border: 0; background: var(--karte); color: var(--text); padding: 4px 12px; font: inherit; cursor: pointer; }
+.segment button + button { border-left: 1px solid var(--feldrand); }
+.segment button.an { background: var(--marke); color: #fff; font-weight: 600; }
+.reihe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.leer { text-align: center; color: var(--text2); padding: 24px; }
+.balken { height: 6px; border-radius: 3px; background: var(--grau-bg); overflow: hidden; }
+.balken i { display: block; height: 100%; background: var(--marke); border-radius: 3px; }
+mark { background: rgba(255, 193, 7, .3); color: inherit; border-radius: 2px; }
+
+/* Raster */
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
+.haupt-seite { display: grid; grid-template-columns: 1fr 360px; gap: 0 14px; align-items: start; }
+.einst { display: grid; grid-template-columns: 190px 1fr; gap: 14px; align-items: start; }
+.seitennav { position: sticky; top: 66px; }
+.seitennav button { display: block; width: 100%; text-align: left; padding: 7px 12px; border-radius: 4px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; position: relative; margin-bottom: 2px; }
+.seitennav button:hover { background: var(--hover); }
+.seitennav button.an { background: var(--marke-hell); font-weight: 600; }
+.seitennav button.an:before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--marke); }
+.zwei > div, .haupt-seite > div, .einst > div { min-width: 0; }
+.ampel-gruen { background: var(--gut) !important; } .ampel-gelb { background: #c19c00 !important; } .ampel-rot { background: var(--schlecht) !important; }
+.punkt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.kombi { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; align-items: center; padding: 6px 8px; border-radius: 4px; }
+.kombi .balken { grid-column: 1 / -1; }
+.kombi.an { background: var(--marke-hell); }
+.kennzahl { font-size: 26px; font-weight: 600; line-height: 1.1; }
+
+/* Befehle */
+.befehl-kopf { display: grid; grid-template-columns: 24px 150px minmax(0,1fr) 230px 230px; gap: 12px; align-items: center; padding: 10px 16px; cursor: pointer; }
+.befehl { border-top: 1px solid var(--linie); }
+.befehl:first-child { border-top: 0; }
+.infokarte { grid-column: 1 / -1; }
+.infokarte .karte-kopf h3::before { content: "ℹ "; color: var(--marke); }
+.info-text { font-size: 13.5px; line-height: 1.5; }
+.info-text p { margin: 0 0 8px; }
+.info-text ul { margin: 0 0 8px; padding-left: 18px; }
+.info-text li { margin-bottom: 4px; }
+.info-text h4 { font-size: 13.5px; margin: 14px 0 6px; }
+.info-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+@media (max-width: 760px) { .info-spalten { grid-template-columns: 1fr; } }
+.fluss { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; margin: 4px 0 10px; }
+.fluss .k { border: 1px solid var(--linie); border-radius: 8px; padding: 4px 9px; background: var(--karte); font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.fluss .k small { display: block; font-weight: 400; color: var(--text2); font-size: 11.5px; }
+.fluss .k.add { background: var(--marke-hell); border-color: color-mix(in srgb, var(--marke) 45%, transparent); color: var(--marke); }
+.fluss .k.add small { color: var(--marke); opacity: .85; }
+.fluss .k.ha { background: var(--grau-bg); }
+.fluss .p { color: var(--text2); font-size: 14px; }
+.fluss .k .bsp { font-style: italic; }
+.grafik-handy { display: none; }
+@media (max-width: 760px) { .grafik-desktop { display: none; } .grafik-handy { display: block; text-align: center; } }
+@media (max-width: 600px) { .fluss { flex-direction: column; align-items: stretch; gap: 2px; } .fluss .k { align-self: stretch; } .fluss .p { transform: rotate(90deg); align-self: flex-start; margin-left: 16px; line-height: 1; } }
+.fluss .k .kb { display: inline-block; margin-top: 3px; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--grau-bg); color: var(--text2); border: 1px solid var(--linie); }
+.fluss-titel { font-size: 12px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; margin-top: 6px; }
+.pz { border-top: 1px solid var(--linie); padding: 10px 0; }
+.pz:first-child { border-top: 0; }
+.pz-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pz audio { width: 100%; height: 36px; margin: 6px 0; }
+.pz .reihe { gap: 6px; flex-wrap: wrap; }
+.pz input[type=text] { flex: 1 1 200px; min-width: 0; }
+.befehl:hover > .befehl-kopf { background: var(--hover); }
+.befehl.offen > .befehl-kopf { background: color-mix(in srgb, var(--marke) 7%, var(--karte)); }
+.befehl .zeit { font-size: 12px; color: var(--text2); line-height: 1.35; }
+.befehl .text { font-weight: 600; word-break: break-word; }
+.befehl .weiter { color: var(--text2); word-break: break-word; }
+.schritte { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 0 8px; font-size: 12px; }
+.schritte span { background: var(--grau-bg); border-radius: 6px; padding: 2px 8px; }
+.schritte b { font-weight: 600; }
+.bverlauf { font-size: 12px; color: var(--text2); margin-top: 8px; }
+.b-stati { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.kette { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text2); }
+.kette b { color: var(--text); font-weight: 600; }
+.kette .ok { color: var(--gut); font-weight: 600; } .kette .nein { color: var(--schlecht); font-weight: 600; } .kette .w { color: var(--warn); font-weight: 600; }
+.pruef { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 18px; padding: 4px 16px 16px 52px; }
+.pruef .zusatz { font-size: 12.5px; color: var(--text2); margin-top: 6px; }
+.pruef .zusatz div { margin-top: 3px; }
+.pruef .knoepfe { display: flex; flex-direction: column; gap: 6px; }
+.sammel { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--linie); }
+.vergleich { background: var(--bg); border: 1px solid var(--linie); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+.vergleich select { width: auto; }
+.vergleich .res { padding: 6px 0; border-top: 1px solid var(--linie); }
+.erkl .quelle { color: var(--text2); font-size: 12px; margin-left: 12px; }
+
+/* Training */
+.satz-gross { font-size: 30px; font-weight: 600; line-height: 1.2; margin: 6px 0 4px; word-break: break-word; }
+.pegel { position: relative; height: 10px; border-radius: 5px; background: var(--grau-bg); overflow: hidden; }
+.pegel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--gut); transition: width .15s; }
+.pegel b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); }
+.geraet { padding: 8px 0; border-top: 1px solid var(--linie); }
+.geraet:first-of-type { border-top: 0; }
+.geraet .namen { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 0 26px; }
+.art { font-size: 11.5px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 0 2px; }
+.eid { color: var(--text2); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+
+.meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 8px 16px; border-radius: 6px;
+  opacity: 0; transition: .3s; pointer-events: none; z-index: 30; }
+.meldung.zeigen { opacity: 1; }
+
+@media (max-width: 980px) {
+  .zwei, .haupt-seite { grid-template-columns: 1fr; }
+  .einst { grid-template-columns: 1fr; }
+  .seitennav { position: static; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .seitennav button { width: auto; white-space: nowrap; border: 1px solid var(--linie); border-radius: 999px; padding: 4px 12px; margin: 0; background: var(--karte); }
+  .seitennav button.an { background: var(--marke); color: #fff; border-color: var(--marke); }
+  .seitennav button.an:before { display: none; }
+  .befehl-kopf { grid-template-columns: 24px minmax(0,1fr); gap: 3px 10px; }
+  .befehl-kopf > * { grid-column: 2; }
+  .befehl-kopf > :first-child { grid-column: 1; grid-row: 1 / span 5; }
+  .befehl-kopf .text { order: -1; }
+  .pruef { grid-template-columns: 1fr; padding-left: 16px; }
+}
+@media (max-width: 640px) {
+  .karte-kopf { flex-wrap: wrap; } .karte-kopf .info { flex: 1 1 auto; }
+  main { padding: 12px 10px 40px; }
+  .kopfzeile { padding: 0 8px; gap: 6px; }
+  #modell-badge, .logo .name { display: none; }
+  .logo small { font-size: 11px; }
+  .haupt-nav button { padding: 0 5px; font-size: 13px; }
+  .haupt-nav { gap: 0; }
+  #design { padding: 1px 6px; font-size: 12px; }
+  .zeile { flex-wrap: wrap; }
+  .zeile .mitte { flex-basis: calc(100% - 60px); }
+  input[type=range] { width: 100% !important; }
+  .satz-gross { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+<header class="kopfzeile">
+  <div class="logo"><i>S</i><span class="name">STT-Korrektur</span> <small id="version"></small></div>
+  <nav class="haupt-nav" id="haupt-nav">
+    <button data-tab="uebersicht">Übersicht</button>
+    <button data-tab="befehle">Befehle<span id="zahl-offen"></span></button>
+    <button data-tab="training">Training</button>
+    <button data-tab="einstellungen">Einstellungen</button>
+  </nav>
+  <div class="rechts">
+    <span class="badge b-gut" id="modell-badge" hidden></span>
+    <button class="btn subtil klein" id="design" title="Hell / Dunkel / wie das System"></button>
+  </div>
+</header>
+<div id="drive-warnung" class="banner" hidden></div>
+
+<main>
+<!-- ======================================================= Übersicht -->
+<section id="tab-uebersicht" hidden>
+  <div class="titelzeile"><h2>Übersicht</h2></div>
+  <div class="zwei">
+    <div>
+      <div class="karte"><div class="karte-kopf"><h3>Nächster Schritt</h3></div>
+        <div class="karte-inhalt" id="u-schritte"></div></div>
+      <div class="karte"><div class="karte-kopf"><h3>Sprachbefehle</h3><span class="info">letzte 200</span>
+        <div class="aktionen"><button class="btn subtil klein" data-gehe="befehle">Alle ansehen</button></div></div>
+        <div class="karte-inhalt" id="u-befehle"></div></div>
+    </div>
+    <div>
+      <div class="karte"><div class="karte-kopf"><h3>Trainingsstand</h3><span class="info" id="u-stand-info">Ziel je Person und Echo</span>
+        <div class="aktionen"><button class="btn subtil klein" data-gehe="training">Training</button></div></div>
+        <div class="karte-inhalt" id="u-stand"></div></div>
+      <div class="karte"><div class="karte-kopf"><h3>Speicherung</h3>
+        <div class="aktionen"><button class="btn subtil klein" data-gehe="einstellungen" data-e="speicherung">Einstellungen</button></div></div>
+        <div class="karte-inhalt" id="u-speicher"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= Befehle -->
+<section id="tab-befehle" hidden>
+  <div class="titelzeile"><h2>Befehle</h2><span class="hinweis" id="b-info"></span>
+    <div class="rechts"><input type="search" id="b-suche" placeholder="Suchen …" style="width:200px">
+      <button class="btn" id="b-aktualisieren">Aktualisieren</button></div></div>
+  <div class="filterleiste" id="b-filter"></div>
+  <div id="b-neu" hidden style="margin-bottom:10px"><button class="btn primaer" id="b-neu-laden" style="width:100%">Neue Befehle – tippen zum Anzeigen</button></div>
+  <div class="karte" style="overflow:hidden">
+    <div class="sammel" id="b-sammel" hidden>
+      <label class="reihe" style="cursor:pointer"><input type="checkbox" id="b-alle"> <span id="b-anzahl-gewaehlt">Alle auswählen</span></label>
+      <span style="flex:1"></span>
+      <button class="btn klein" data-sammel="leer" disabled title="Geräusch, Fernseher, nur „Alexa“ – trotzdem fürs Training mit leerem Text">∅ Leer (trotzdem trainieren)</button>
+      <button class="btn klein" data-sammel="ungueltig" disabled>✗ kein gültiger Befehl</button>
+      <button class="btn klein" data-sammel="ignoriert" disabled>⊘ ignorieren</button>
+      <button class="btn klein gefahr" data-sammel="loeschen" disabled>Löschen</button>
+    </div>
+    <div id="b-liste"></div>
+  </div>
+  <p class="hinweis" id="b-erklaerung"></p>
+</section>
+
+<!-- ======================================================= Training -->
+<section id="tab-training" hidden>
+  <div class="titelzeile"><h2>Training</h2><span id="t-badge"></span>
+    <div class="rechts"><button class="btn" id="a-pause" hidden>Pause</button>
+      <button class="btn gefahr" id="a-beenden" hidden>Runde beenden</button></div></div>
+  <div class="haupt-seite">
+        <div class="karte klappbar infokarte" data-karte="i-training"><div class="karte-kopf"><h3>So läuft eine Trainingsrunde</h3><span class="info"></span><div class="aktionen"></div></div>
+          <div class="karte-inhalt info-text"><div class="fluss"><span class="k ">1 · Wer und wo<small>Person, Echo, Aufnahmeweg</small></span><span class="p">→</span><span class="k ">2 · Runde zusammenstellen<small>das Add-on wählt die Sätze</small></span><span class="p">→</span><span class="k add">3 · Vorlesen<small>Satz für Satz</small></span><span class="p">→</span><span class="k ">4 · Prüfen<small>Prüfliste, Abgleich</small></span><span class="p">→</span><span class="k ">5 · Trainingsstand erreicht</span><span class="p">→</span><span class="k ">6 · Am PC trainieren<small>Programm unter Trainingsdaten</small></span><span class="p">→</span><span class="k ha">7 · Neues Modell in Whisper</span></div><p style="margin:0">Unter „Wer und wo“ wählst du, wer spricht, an welchem Echo und über welchen Weg aufgenommen wird. „Nächste Runde zusammenstellen“ sucht die Sätze aus, die für euch noch fehlen – das sind etwa 10 Minuten. Dann „Aufnahme starten“ und den groß angezeigten Satz vorlesen. Das wiederholst du, bis der Trainingsstand bereit ist. Wie alles genau funktioniert: Einstellungen → Training.</p></div></div>
+
+    <div>
+      <!-- Runde vorbereiten -->
+      <div class="karte" id="t-neu"><div class="karte-kopf"><h3>Neue Runde</h3><span class="info" id="a-anzahl"></span></div>
+        <div class="karte-inhalt">
+          <div class="reihe" style="margin-bottom:6px">
+            <button class="btn primaer" id="a-naechste">Nächste Runde zusammenstellen</button>
+            <span class="hinweis">ca. 10 Minuten aus den größten Lücken für die Person und den Echo rechts</span></div>
+          <div id="a-schwerpunkt" class="hinweis" style="margin-bottom:8px"></div>
+          <div class="reihe" style="margin-bottom:8px">
+            <button class="btn subtil klein" id="a-frei-knopf">Freie Runde …</button>
+            <span id="a-frei" class="reihe" hidden style="flex:1">
+              <input type="text" id="a-filter" placeholder="Nur Sätze mit … z. B. licht, lampe" style="flex:1;min-width:160px">
+              <button class="btn" id="a-vorschlag">Alle Sätze zusammenstellen</button></span></div>
+          <div class="hinweis" style="margin-bottom:6px">Einer pro Zeile – was nicht passt, einfach löschen.</div>
+          <textarea id="a-saetze" rows="14" placeholder="Couchlicht ein&#10;Couchlicht aus&#10;Ganglicht ein"></textarea>
+          <div class="reihe" style="margin-top:6px"><button class="btn subtil klein" id="a-herkunft-knopf" hidden>Woher kommen diese Sätze?</button></div>
+          <div id="a-herkunft" class="hinweis" hidden></div>
+          <div class="reihe" style="margin-top:10px"><button class="btn primaer" id="a-start">Aufnahme starten</button>
+            <span class="hinweis">Wiederholungen gibt das Add-on vor: 2 je Satz, 3–4 bei kurzen oder schwierigen Sätzen – höchstens so viele, wie noch fehlen.</span></div>
+        </div></div>
+      <!-- Runde läuft -->
+      <div class="karte" id="t-lauf" hidden><div class="karte-kopf"><h3>Jetzt sprechen</h3><span class="info" id="a-fortschritt"></span>
+        <div class="aktionen" id="a-stream"></div></div>
+        <div class="karte-inhalt">
+          <div class="satz-gross" id="a-satz"></div>
+          <div class="hinweis" id="a-naechster"></div>
+          <div id="a-meldung" class="hinweis" style="color:var(--warn);min-height:1.2em;margin-top:4px"></div>
+          <div id="a-zwang" class="banner" hidden style="margin:6px 0"></div>
+          <div id="a-pegel-box" style="margin:8px 0">
+            <div class="pegel"><i id="a-pegel"></i><b id="a-schwelle"></b></div>
+            <div class="hinweis" id="a-pegel-text" style="margin-top:3px"></div></div>
+          <div class="reihe"><button class="btn" data-aktion="verwerfen">↶ Letzte verwerfen</button>
+            <button class="btn" data-aktion="ueberspringen">Überspringen</button></div>
+          <div class="balken" style="margin-top:12px"><i id="a-balken" style="width:0"></i></div>
+        </div></div>
+      <div class="karte klappbar zu" data-karte="t-plan"><div class="karte-kopf"><h3>Trainingsplan</h3><span class="info" id="t-plan-info"></span>
+        <div class="aktionen"></div></div>
+        <div class="karte-inhalt">
+          <div class="hinweis" style="margin-bottom:6px">Ziel je Gerät, Name und Befehlsgruppe für die Person und den Echo rechts.
+            Mehr Aufnahmen bekommt, was oft benutzt wird, oft scheitert, ähnlich klingt wie etwas anderes oder kurz ist.
+            Geräte, die vor allem in einem Raum geschaltet werden, bekommen dort die meisten Aufnahmen.</div>
+          <div id="t-plan"></div></div></div>
+      <div class="karte klappbar zu" data-karte="t-rechtschreibung"><div class="karte-kopf"><h3>Rechtschreibprüfung</h3><span class="info" id="r-info">Beschriftungen, Regeln und Trainingstexte</span>
+        <div class="aktionen"><button class="btn klein" id="r-pruefen">Alle prüfen</button></div></div>
+        <div class="karte-inhalt">
+          <div class="hinweis" style="margin-bottom:6px">Vergleicht mit deinen Gerätenamen, Aliasen, Mediennamen und Befehlswörtern. Vorschläge gibt es nur bei
+            fast gleich geschriebenen bekannten Wörtern – übernommen wird nur, was du bestätigst.</div>
+          <div id="r-liste"></div>
+          <div class="feldname" style="margin-top:14px">Suchen und ersetzen</div>
+          <div class="hinweis" style="margin-bottom:6px">z. B. nach dem Umbenennen eines Geräts: ersetzt ganze Wörter in allen Beschriftungen, Trainingstexten und Regeln.</div>
+          <div class="reihe" style="flex-wrap:wrap;gap:8px"><input type="text" id="er-alt" placeholder="alt, z. B. Terrasenlicht" style="flex:1 1 160px;min-width:0">
+            <input type="text" id="er-neu" placeholder="neu, z. B. Terrassenlicht" style="flex:1 1 160px;min-width:0">
+            <button class="btn" id="er-zaehlen">Vorschau</button></div>
+          <div id="er-ergebnis" style="margin-top:8px"></div></div></div>
+      <div class="karte klappbar zu" data-karte="t-abgleich" id="t-abgleich-karte"><div class="karte-kopf"><h3>Abgleich mit Home Assistant</h3><span class="info" id="ab-info">Trainingstexte ohne passendes Gerät, Automation oder Befehlsgruppe</span>
+        <div class="aktionen"><button class="btn klein" id="ab-pruefen">Prüfen</button></div></div>
+        <div class="karte-inhalt">
+          <div class="hinweis" style="margin-bottom:8px">Vergleicht alle Trainingstexte mit dem, was es in Home Assistant gibt und im Profil ausgewählt ist
+            (Geräte mit Namen und Aliasen, Automationen, Befehlsgruppen, Medien). Nach dem Umbenennen oder Entfernen von Aliasen:
+            gleiche Wörter umschreiben, weggefallene aus dem Training nehmen.</div>
+          <div id="ab-liste"><div class="hinweis">„Prüfen“ antippen.</div></div>
+        </div></div>
+      <div class="karte klappbar" data-karte="t-letzte"><div class="karte-kopf"><h3>Zuletzt aufgenommen</h3><span class="info" id="a-letzte-info"></span>
+        <div class="aktionen"></div></div>
+        <div class="karte-inhalt" id="a-letzte"></div></div>
+    </div>
+    <div>
+      <div class="karte"><div class="karte-kopf"><h3>Wer und wo</h3></div>
+        <div class="karte-inhalt">
+          <div class="feld"><label class="feldname">Wer spricht?</label><select class="a-person"></select></div>
+          <div class="feld"><label class="feldname">Welcher Echo?</label><select class="a-echo"></select>
+            <div class="hinweis" id="a-echo-raum" style="margin-top:3px"></div></div>
+          <label class="feldname">Aufnahme über</label>
+          <div class="segment" id="a-modus"><button data-m="stream">Dauer-Stream</button><button data-m="alexa">Alexa-Modus</button></div>
+          <div class="hinweis" id="a-modus-info" style="margin-top:6px"></div>
+        </div></div>
+      <div class="karte" id="t-runde" hidden><div class="karte-kopf"><h3>Diese Runde</h3></div>
+        <div class="karte-inhalt">
+          <div class="feld"><label class="feldname">Restliche Sätze filtern</label>
+            <div class="reihe"><input type="text" id="a-filter-lauf" placeholder="licht" style="flex:1"><button class="btn" id="a-filtern">Anwenden</button></div>
+            <div class="hinweis" style="margin-top:3px">entfernt offene Sätze ohne diesen Begriff</div></div>
+        </div></div>
+      <div class="karte" id="a-bestand" hidden></div>
+      <div class="karte"><div class="karte-kopf"><h3>Trainingsstand</h3><span class="info" id="t-stand-info">Ziel je Person und Echo</span></div>
+        <div class="karte-inhalt" id="t-stand"></div></div>
+      <div class="karte klappbar zu" data-karte="t-daten"><div class="karte-kopf"><h3>Trainingsdaten</h3><span class="info" id="t-daten-info"></span>
+        <div class="aktionen"></div></div>
+        <div class="karte-inhalt">
+          <div id="t-warnung"></div>
+          <div id="t-statistik"></div>
+          <div class="feldname" style="margin-top:12px">Exportieren</div>
+          <div class="zeile"><div class="mitte"><div class="titel">Trainingsaufnahmen</div><div class="hinweis">Satz war vorgegeben</div></div>
+            <label class="schalter"><input type="checkbox" class="t-q" value="aufgenommen" checked><span></span></label></div>
+          <div class="zeile"><div class="mitte"><div class="titel">Text manuell korrigiert</div><div class="hinweis">von dir korrigiert (auch per Regel)</div></div>
+            <label class="schalter"><input type="checkbox" class="t-q" value="bestaetigt" checked><span></span></label></div>
+          <div class="zeile"><div class="mitte"><div class="titel">Ausgeführt</div><div class="hinweis">von Home Assistant angenommen</div></div>
+            <label class="schalter"><input type="checkbox" class="t-q" value="eindeutig" checked><span></span></label></div>
+          <div class="zeile"><div class="mitte"><div class="titel">Ältere, automatisch korrigiert</div><div class="hinweis">aus der Zeit vor 2.35 – nicht immer richtig</div></div>
+            <label class="schalter"><input type="checkbox" class="t-q" value="korrigiert"><span></span></label></div>
+          <div class="reihe" style="margin-top:8px"><button class="btn" id="t-zip">ZIP herunterladen</button></div>
+          <div class="feldname" style="margin-top:14px">Trainieren auf dem PC</div>
+          <div class="hinweis" style="margin-bottom:6px">Programm für Windows mit NVIDIA-Grafikkarte: trainiert whisper-small mit deinen
+            Trainingsaufnahmen und vergleicht vorher/nachher auf deinen bestätigten Alltagsbefehlen. Die Aufnahmen holt es aus
+            dem Google-Drive-Ordner (Google Drive für Desktop). Anleitung in der LIESMICH.txt.</div>
+          <a class="btn primaer" href="api/trainingspaket.zip" download>⬇ Trainingsprogramm für Windows</a>
+        </div></div>
+      <div class="karte klappbar zu" data-karte="t-pruef" id="t-pruef-karte"><div class="karte-kopf"><h3>Prüfliste</h3><span class="info" id="pl-info">Aufnahmen ohne verwendbaren Text anhören und einordnen</span>
+        <div class="aktionen"></div></div>
+        <div class="karte-inhalt">
+          <div class="hinweis" style="margin-bottom:8px">Aufnahmen, die noch nicht ins Training gehen – auch ältere, die nicht mehr unter Befehle stehen. Anhören, dann:
+            <b>✎ Text korrigieren</b>, wenn ein sinnvoller Befehl gesagt wurde ·
+            <b>∅ Leer</b> bei Geräusch, Fernseher oder nur „Alexa“ – trotzdem fürs Training, lernt „nichts erkennen“ ·
+            <b>✗ kein gültiger Befehl</b>, wenn richtig gehört, aber so gibt es ihn in Home Assistant nicht ·
+            <b>⊘ ignorieren</b> für Schrott.</div>
+          <div class="reihe" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
+            <button class="fchip an" data-pf="alle">Alle</button>
+            <button class="fchip" data-pf="ohne_text">● Ungeprüft</button>
+            <button class="fchip" data-pf="unbrauchbar">⊘ Ignoriert</button>
+          </div>
+          <div class="reihe" id="pl-sammel" hidden style="margin-bottom:8px;gap:6px;flex-wrap:wrap">
+            <span class="hinweis" id="pl-gewaehlt"></span>
+            <button class="btn klein" data-ps="leer">∅ Leer (trotzdem trainieren)</button>
+            <button class="btn klein" data-ps="ungueltig">✗ kein gültiger Befehl</button>
+            <button class="btn klein" data-ps="ignoriert">⊘ ignorieren</button>
+            <button class="btn klein subtil" data-ps="keine">Auswahl aufheben</button>
+          </div>
+          <div id="pl-liste"></div>
+          <div class="reihe" style="margin-top:8px"><button class="btn klein" id="pl-mehr" hidden>Mehr anzeigen</button></div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= Einstellungen -->
+<section id="tab-einstellungen" hidden>
+  <div class="titelzeile"><h2>Einstellungen</h2></div>
+  <div class="einst">
+    <nav class="seitennav" id="e-nav">
+      <button data-e="sprache">Sprache</button><button data-e="speicherung">Speicherung</button>
+      <button data-e="geraete">Geräte und Namen</button><button data-e="training">Training</button>
+      <div class="hinweis" id="e-version" style="padding:12px 12px 0"></div>
+    </nav>
+    <div>
+      <!-- ---------------- Sprache -->
+      <div class="zwei" id="e-sprache" hidden>
+        <div class="karte klappbar infokarte" data-karte="i-sprache"><div class="karte-kopf"><h3>Was passiert auf dieser Seite</h3><span class="info"></span><div class="aktionen"></div></div>
+          <div class="karte-inhalt info-text">
+<p>Für Home Assistant ist das Add-on eine ganz normale Spracherkennung – du trägst es in deinem Sprachassistenten (Pipeline) an der Station „Spracherkennung“ ein. In Wirklichkeit legt es sich wie ein Mantel um die eigentliche Spracherkennung (z. B. Whisper): Es nimmt den Ton von Home Assistant entgegen, schickt ihn an Whisper weiter, prüft den zurückgekommenen Text und gibt erst dann den fertigen Befehl an Home Assistant zurück. Danach schaut es im Protokoll von Home Assistant nach, ob der Befehl angenommen wurde. Das Beispiel zeigt einen Befehl, der nur dank einer Regel funktioniert:</p>
+<div class="grafik-desktop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 820" width="100%"><defs><marker id="sp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs><rect x="20" y="20" width="210" height="56" rx="10" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/><text x="30" y="42" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Du sagst</text><text x="30" y="61" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Alexa, Esstischlicht ein“</text><rect x="10" y="100" width="1620" height="700" rx="16" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="2"/><text x="160" y="128" text-anchor="start" font-size="15" fill="#424242" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Home Assistant – Sprachassistent (Assist-Pipeline)</text><text x="160" y="146" text-anchor="start" font-size="11.5" fill="#616161" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Das Add-on sitzt an der Station „Spracherkennung“.</text><rect x="28" y="252" width="140" height="90" rx="10" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2"/><text x="38" y="274" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Aktivierungswort</text><text x="38" y="293" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Echo hört „Alexa“</text><text x="38" y="308" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">und schickt den Ton</text><line x1="98" y1="76" x2="98" y2="250" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="186" y="162" width="1254" height="620" rx="14" fill="#ffffff" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="7 5"/><text x="200" y="184" text-anchor="start" font-size="13" fill="#424242" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Station Spracherkennung (STT)</text><text x="200" y="200" text-anchor="start" font-size="11" fill="#616161" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">eingetragen ist: STT-Korrektur – für Home Assistant ein ganz normales Spracherkennungs-Modell (Wyoming)</text><line x1="168" y1="312" x2="214" y2="312" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="204" y="212" width="1220" height="370" rx="16" fill="#dcebfb" stroke="#0f6cbd" stroke-width="2"/><text x="218" y="234" text-anchor="start" font-size="13" fill="#0f6cbd" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">STT-Korrektur (Add-on) – der Mantel um die eigentliche Spracherkennung</text><rect x="216" y="292" width="62" height="40" rx="20" fill="#fff" stroke="#0f6cbd" stroke-width="2"/><text x="247.0" y="310" text-anchor="middle" font-size="12" fill="#0f6cbd" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Input</text><text x="247.0" y="324" text-anchor="middle" font-size="10" fill="#3b5e85" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ton</text><line x1="278" y1="312" x2="294" y2="312" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="296" y="252" width="170" height="150" rx="10" fill="#f2ecfb" stroke="#7a4cc2" stroke-width="2"/><circle cx="312" cy="269" r="9" fill="#7a4cc2"/><text x="312" y="273" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">1</text><text x="326" y="274" text-anchor="start" font-size="13" fill="#7a4cc2" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Aufbereitung</text><text x="306" y="293" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Ton aufbereitet</text><text x="306" y="309" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Höhen angehoben,</text><text x="306" y="324" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Lautstärke angeglichen</text><text x="306" y="378" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Ton aufbereitet</text><text x="306" y="392" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">(ausgeschaltet: kein Eintrag)</text><rect x="488" y="612" width="210" height="124" rx="10" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/><circle cx="504" cy="629" r="9" fill="#8a8a8a"/><text x="504" y="633" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">2</text><text x="518" y="634" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Spracherkennung (STT)</text><text x="498" y="653" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Text erkannt</text><text x="498" y="669" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Whisper: „Es dich schlicht ein“</text><text x="498" y="712" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Text erkannt · kein Text erkannt</text><text x="498" y="726" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">· STT-Fehler</text><path d="M466,312 H538 V610" fill="none" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><text x="532" y="602" text-anchor="end" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Audio an STT weiterleiten</text><path d="M648,612 V312 H718" fill="none" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><text x="654" y="602" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Text zurück</text><rect x="720" y="252" width="236" height="150" rx="10" fill="#fdf0e3" stroke="#c25e00" stroke-width="2"/><circle cx="736" cy="269" r="9" fill="#c25e00"/><text x="736" y="273" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">3</text><text x="750" y="274" text-anchor="start" font-size="13" fill="#c25e00" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Regel</text><text x="730" y="293" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Regel angewandt</text><text x="730" y="309" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Es dich schlicht ein“</text><text x="730" y="324" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">→ „Esstischlicht ein“</text><text x="730" y="378" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Regel angewandt</text><text x="730" y="392" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">· keine Regel vorhanden</text><line x1="956" y1="312" x2="972" y2="312" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="974" y="252" width="262" height="150" rx="10" fill="#fbe9f1" stroke="#b0306a" stroke-width="2"/><circle cx="990" cy="269" r="9" fill="#b0306a"/><text x="990" y="273" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">4</text><text x="1004" y="274" text-anchor="start" font-size="13" fill="#b0306a" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Vereinheitlichung</text><text x="984" y="293" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: vereinheitlicht</text><text x="984" y="309" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Esstischlicht ein“</text><text x="984" y="324" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">→ „Schalte Esstisch Licht ein“</text><text x="984" y="364" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: vereinheitlicht · nicht vereinheitlicht</text><text x="984" y="378" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">(bereits korrekt | kein Gerät erkannt |</text><text x="984" y="392" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">eigene Automation vorhanden)</text><line x1="1236" y1="312" x2="1252" y2="312" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="1254" y="292" width="196" height="40" rx="20" fill="#fff" stroke="#0f6cbd" stroke-width="2"/><text x="1352.0" y="310" text-anchor="middle" font-size="12" fill="#0f6cbd" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Output</text><text x="1352.0" y="324" text-anchor="middle" font-size="10" fill="#3b5e85" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Schalte Esstisch Licht ein“</text><line x1="1450" y1="312" x2="1458" y2="312" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="1460" y="252" width="160" height="90" rx="10" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2"/><text x="1470" y="274" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Konversation</text><text x="1470" y="293" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Befehl wird erkannt</text><text x="1470" y="308" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">und ausgeführt</text><rect x="974" y="430" width="262" height="128" rx="10" fill="#fbeaea" stroke="#a4262c" stroke-width="2"/><circle cx="990" cy="447" r="9" fill="#a4262c"/><text x="990" y="451" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">5</text><text x="1004" y="452" text-anchor="start" font-size="13" fill="#a4262c" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis prüfen</text><text x="984" y="471" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">gleicht das Ergebnis dieses</text><text x="984" y="486" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Pipeline-Laufs mit dem Befehl ab</text><path d="M1540,342 V470 H1238" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#sp)"/><text x="1548" y="494" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis dieses</text><text x="1548" y="508" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Pipeline-Laufs</text><rect x="984" y="516" width="196" height="26" rx="13" fill="#fff" stroke="#107c10" stroke-width="1.5"/><text x="1082" y="533" text-anchor="middle" font-size="12" fill="#107c10" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">✓ ausgeführt (mit Regel)</text><text x="962" y="520" text-anchor="end" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ausführungsstatus</text><text x="962" y="536" text-anchor="end" font-size="11" fill="#c50f1f" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">bei ✗ / ∅ zusätzlich: ● zu prüfen</text><text x="813.0" y="768" text-anchor="middle" font-size="11" fill="#616161" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">die eigentliche Spracherkennung (z. B. das Whisper-Add-on) – das Add-on reicht den Ton dorthin weiter</text></svg></div><div class="grafik-handy"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 1252" width="100%" style="max-width:400px" height="1252"><defs><marker id="sp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs><rect x="6" y="94" width="388" height="946" rx="14" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="2"/><text x="18" y="116" text-anchor="start" font-size="13" fill="#424242" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Home Assistant – Assist-Pipeline</text><text x="18" y="132" text-anchor="start" font-size="10.5" fill="#616161" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">das Add-on sitzt an der Station „Spracherkennung“</text><rect x="18" y="230" width="364" height="712" rx="12" fill="#fff" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="7 5"/><text x="30" y="250" text-anchor="start" font-size="12" fill="#424242" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Station Spracherkennung (STT)</text><text x="30" y="266" text-anchor="start" font-size="10.5" fill="#616161" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">eingetragen: STT-Korrektur – für HA ein normales STT</text><rect x="30" y="282" width="340" height="186" rx="12" fill="#dcebfb" stroke="#0f6cbd" stroke-width="2"/><text x="42" y="302" text-anchor="start" font-size="12" fill="#0f6cbd" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">STT-Korrektur (Add-on)</text><rect x="30" y="612" width="340" height="318" rx="12" fill="#dcebfb" stroke="#0f6cbd" stroke-width="2"/><text x="42" y="632" text-anchor="start" font-size="12" fill="#0f6cbd" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">STT-Korrektur (Add-on)</text><rect x="30" y="1068" width="340" height="174" rx="12" fill="#dcebfb" stroke="#0f6cbd" stroke-width="2"/><text x="42" y="1088" text-anchor="start" font-size="12" fill="#0f6cbd" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">STT-Korrektur (Add-on)</text><rect x="52" y="10" width="296" height="56" rx="10" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/><text x="62" y="32" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Du sagst</text><text x="62" y="51" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Alexa, Esstischlicht ein“</text><line x1="200.0" y1="68" x2="200.0" y2="90" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="52" y="146" width="296" height="56" rx="10" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2"/><text x="62" y="168" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Aktivierungswort</text><text x="62" y="187" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Echo hört „Alexa“ und schickt den Ton</text><line x1="200.0" y1="204" x2="200.0" y2="226" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="156.0" y="312" width="88.0" height="30" rx="15" fill="#fff" stroke="#0f6cbd" stroke-width="2"/><text x="200.0" y="332" text-anchor="middle" font-size="11.5" fill="#0f6cbd" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Input: Ton</text><line x1="200.0" y1="344" x2="200.0" y2="366" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="52" y="370" width="296" height="88" rx="10" fill="#f2ecfb" stroke="#7a4cc2" stroke-width="2"/><circle cx="68" cy="387" r="9" fill="#7a4cc2"/><text x="68" y="391" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">1</text><text x="82" y="392" text-anchor="start" font-size="13" fill="#7a4cc2" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Aufbereitung</text><text x="62" y="411" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Ton aufbereitet</text><text x="62" y="427" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Höhen angehoben, Lautstärke angeglichen</text><text x="62" y="448" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Ton aufbereitet (aus: kein Eintrag)</text><line x1="200.0" y1="470" x2="200.0" y2="492" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><text x="210.0" y="485" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Audio an STT weiterleiten</text><rect x="52" y="496" width="296" height="88" rx="10" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/><circle cx="68" cy="513" r="9" fill="#8a8a8a"/><text x="68" y="517" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">2</text><text x="82" y="518" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Spracherkennung (STT)</text><text x="62" y="537" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Text erkannt</text><text x="62" y="553" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Whisper: „Es dich schlicht ein“</text><text x="62" y="574" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Text erkannt · kein Text erkannt · STT-Fehler</text><line x1="200.0" y1="586" x2="200.0" y2="608" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><text x="210.0" y="601" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Text zurück</text><rect x="52" y="642" width="296" height="88" rx="10" fill="#fdf0e3" stroke="#c25e00" stroke-width="2"/><circle cx="68" cy="659" r="9" fill="#c25e00"/><text x="68" y="663" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">3</text><text x="82" y="664" text-anchor="start" font-size="13" fill="#c25e00" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Regel</text><text x="62" y="683" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: Regel angewandt</text><text x="62" y="699" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Es dich schlicht ein“ → „Esstischlicht ein“</text><text x="62" y="720" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: Regel angewandt · keine Regel vorhanden</text><line x1="200.0" y1="732" x2="200.0" y2="754" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="52" y="758" width="296" height="104" rx="10" fill="#fbe9f1" stroke="#b0306a" stroke-width="2"/><circle cx="68" cy="775" r="9" fill="#b0306a"/><text x="68" y="779" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">4</text><text x="82" y="780" text-anchor="start" font-size="13" fill="#b0306a" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Vereinheitlichung</text><text x="62" y="799" text-anchor="start" font-size="11.5" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis: vereinheitlicht</text><text x="62" y="815" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">„Esstischlicht ein“ → „Schalte Esstisch Licht ein“</text><text x="62" y="838" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">möglich: vereinheitlicht · nicht vereinheitlicht</text><text x="62" y="852" text-anchor="start" font-size="10" fill="#7a7a7a" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">(bereits korrekt | kein Gerät erkannt | eigene Automation)</text><line x1="200.0" y1="864" x2="200.0" y2="886" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="72.8" y="890" width="254.4" height="30" rx="15" fill="#fff" stroke="#0f6cbd" stroke-width="2"/><text x="200.0" y="910" text-anchor="middle" font-size="11.5" fill="#0f6cbd" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Output: „Schalte Esstisch Licht ein“</text><line x1="200.0" y1="944" x2="200.0" y2="966" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="52" y="970" width="296" height="56" rx="10" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2"/><text x="62" y="992" text-anchor="start" font-size="13" fill="#242424" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Konversation</text><text x="62" y="1011" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Befehl wird erkannt und ausgeführt</text><line x1="200.0" y1="1042" x2="200.0" y2="1064" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><text x="210.0" y="1057" text-anchor="start" font-size="11" fill="#555" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis dieses Pipeline-Laufs</text><rect x="52" y="1098" width="296" height="56" rx="10" fill="#fbeaea" stroke="#a4262c" stroke-width="2"/><circle cx="68" cy="1115" r="9" fill="#a4262c"/><text x="68" y="1119" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">5</text><text x="82" y="1120" text-anchor="start" font-size="13" fill="#a4262c" font-weight="700" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ergebnis prüfen</text><text x="62" y="1139" text-anchor="start" font-size="11" fill="#424242" font-style="italic" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">gleicht das Ergebnis mit dem Befehl im Add-on ab</text><line x1="200.0" y1="1156" x2="200.0" y2="1178" stroke="#555" stroke-width="1.8" marker-end="url(#sp)"/><rect x="50.400000000000006" y="1182" width="299.2" height="30" rx="15" fill="#fff" stroke="#107c10" stroke-width="2"/><text x="200.0" y="1202" text-anchor="middle" font-size="11.5" fill="#107c10" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">Ausführungsstatus: ✓ ausgeführt (mit Regel)</text><text x="200.0" y="1228" text-anchor="middle" font-size="11" fill="#c50f1f" style="font-family:Segoe UI,Helvetica,Arial,sans-serif">bei ✗ / ∅ zusätzlich: ● zu prüfen</text></svg></div>
+<div class="info-spalten"><div>
+<p><b>Spracherkennung:</b> Hier wählst du, an welche Spracherkennung das Add-on den Ton weiterschickt. „Automatisch“ nimmt Whisper, wenn es installiert ist. Im Feld „Modell“ trägst du ein, welches Modell gerade im Whisper-Add-on eingestellt ist (z. B. dein eigenes nach dem Training). Das ändert an der Erkennung nichts – es wird nur bei jedem Befehl mitgespeichert, damit du später Modelle vergleichen kannst.</p>
+<p><b>① Audio-Aufbereitung:</b> Bevor der Ton zur Spracherkennung geht, kann das Add-on ihn verbessern: hohe Töne anheben, leise Silben lauter machen, den Rest von „Alexa“ am Anfang abschneiden und die Lautstärke angleichen. Gespeichert werden beide Fassungen, damit du vergleichen kannst. Ob es hilft, probierst du bei einem Befehl unter „🔍 Testen“ aus.</p>
+<p><b>Sprachprüfung:</b> Nur „Alexa“ ohne Befehl oder bloße Stille wird gar nicht erst an die Spracherkennung geschickt – damit kein Befehl erfunden und ausgeführt wird. Diese Hilfe ist nur für die Übergangszeit gedacht: Sobald dein Modell gelernt hat, bei Geräuschen nichts zu erkennen, kann sie aus.</p>
+</div><div>
+<p><b>③ Korrekturliste (Regeln):</b> Durch Hinterlegen einer Korrekturregel kann ein immer gleich falsch erkannter Satz – z. B. „Es dich schlicht ein“ – in den richtigen („Esstischlicht ein“) korrigiert werden. Eine Regel gilt nur für genau diesen erkannten Satz. Regeln entstehen unter Befehle, wenn du einen Text korrigierst und „zusätzlich als Regel anlegen“ anhakst. Ist keine Regel vorhanden, geht der Satz unverändert weiter.</p>
+<p><b>④ Vereinheitlichung:</b> Die Vereinheitlichung wandelt den Befehl in einen Standardbefehl von Home Assistant (Intents) um: „Esstischlicht ein“ → „Schalte Esstisch Licht ein“. Das ist ein Komfort – Home Assistant versteht so mehr Formulierungen, ohne dass du eigene Sätze anlegen musst. Du kannst je Gerätetyp entscheiden, ob umgeschrieben wird; Geräte mit eigener Automation rührt das Add-on nie an.</p>
+<p><b>Ausprobieren:</b> Text eintippen, wie ihn die Spracherkennung liefern könnte, und sehen, was Regeln und Vereinheitlichung daraus machen. Es wird nichts geschaltet.</p>
+</div></div>
+<p class="hinweis">Am Ende jedes Befehls steht unter Befehle der <b>Ausführungsstatus</b> (✓ ausgeführt · ✓ ausgeführt (mit Regel) · ✗ nicht verstanden · ✗ nicht verstanden (mit Regel) · ∅ kein Text · ✗ STT-Fehler). Was nicht angenommen wurde, bekommt den Bearbeitungsstatus „● zu prüfen“.</p>
+</div></div>
+
+        <div>
+          <div class="karte klappbar" data-karte="e-stt"><div class="karte-kopf"><h3>Spracherkennung</h3><span class="info" id="stt-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="feld"><label class="feldname" for="anbieter">Weiterleiten an</label><select id="anbieter"></select>
+                <div class="hinweis" id="anbieter-info" style="margin-top:3px"></div></div>
+              <div class="feld" style="margin:0"><label class="feldname" for="stt_modell">Modell</label>
+                <input type="text" id="stt_modell" placeholder="z. B. small-int8" list="modelle">
+                <datalist id="modelle"><option value="tiny-int8"><option value="base-int8"><option value="small-int8"><option value="medium-int8"><option value="large-v3-turbo"></datalist>
+                <div class="hinweis" style="margin-top:3px">Nur zur Auswertung: wird bei jedem Befehl mitgespeichert, damit sich Modelle vergleichen lassen. Bei jedem Umstellen in Home Assistant hier mit ändern.</div></div>
+            </div></div>
+          <div class="karte klappbar" data-karte="e-audio"><div class="karte-kopf"><h3>Audio-Aufbereitung</h3><span class="info" id="audio-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="zeile"><div class="mitte"><div class="titel">Audio vor der Erkennung aufbereiten</div>
+                <div class="hinweis">Ausprobieren: bei einem Befehl „🔍 Testen“ → „Mit aktuellen Einstellungen aufbereiten“.</div></div>
+                <label class="schalter"><input type="checkbox" id="audio_aufbereiten"><span></span></label></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Höhen anheben: <span id="hoehen-wert"></span></div>
+                <div class="hinweis">ab ca. 1,5 kHz. 0 = aus</div></div>
+                <input type="range" id="hoehen_db" min="0" max="15" step="1" style="width:140px"></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Kompressor: <span id="kompressor-wert"></span></div>
+                <div class="hinweis">hebt leise Silben an. 0 = aus</div></div>
+                <input type="range" id="kompressor_db" min="0" max="18" step="1" style="width:140px"></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Rest des Aktivierungsworts entfernen</div>
+                <div class="hinweis">kurzer Laut am Anfang mit Pause danach (z. B. „…xa“)</div></div>
+                <label class="schalter"><input type="checkbox" id="aktivierungswort_entfernen"><span></span></label></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Lautstärke angleichen</div>
+                <div class="hinweis">lauteste Stelle auf −3 dBFS (max. +20 dB)</div></div>
+                <label class="schalter"><input type="checkbox" id="lautstaerke_angleichen"><span></span></label></div>
+            </div></div>
+        </div>
+        <div>
+          <div class="karte klappbar" data-karte="e-klang"><div class="karte-kopf"><h3>Sprachprüfung</h3><span class="info" id="klang-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="zeile"><div class="mitte"><div class="titel">Aufnahmen ohne Sprache verwerfen</div>
+                <div class="hinweis">nur „Alexa“ ohne Befehl oder bloß Stille: wird nicht an die Spracherkennung geschickt, damit kein Befehl erfunden und ausgeführt wird. Nach dem nächsten Training (Modell lernt „nichts erkennen“) voraussichtlich nicht mehr nötig.</div></div>
+                <label class="schalter"><input type="checkbox" id="ohne_sprache_verwerfen"><span></span></label></div>
+            </div></div>
+          <div class="karte klappbar" data-karte="e-verein"><div class="karte-kopf"><h3>Vereinheitlichung</h3><span class="info" id="verein-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="zeile"><div class="mitte"><div class="titel">Befehle vereinheitlichen</div>
+                <div class="hinweis">in die Standardform von Home Assistant umschreiben, z. B. „Badezimmerlicht end“ → „schalte Badezimmerlicht an“. Geräte mit eigener Automation nie.</div></div>
+                <label class="schalter"><input type="checkbox" id="vereinheitlichen"><span></span></label></div>
+              <div id="typen"></div>
+            </div></div>
+          <div class="karte klappbar zu" data-karte="e-korrektur"><div class="karte-kopf"><h3>Korrekturliste</h3><span class="info" id="k-info"></span>
+            <div class="aktionen"><a class="btn subtil klein" href="api/korrekturen.csv" download>CSV</a><button class="btn plus" id="k-neu" title="Regel hinzufügen">+</button></div></div>
+            <div class="karte-inhalt">
+              <div class="reihe" style="margin-bottom:8px"><div class="segment" id="k-filter" hidden><button data-f="korrigiert" class="an">Regeln</button><button data-f="ignoriert">Ignoriert</button></div>
+                <input type="search" id="k-suche" placeholder="Suchen …" style="flex:1;min-width:120px"></div>
+              <div class="hinweis" style="margin-bottom:6px">Jede Regel ersetzt genau diesen erkannten Satz durch den gemeinten. Regeln entstehen unter Befehle beim Korrigieren mit „zusätzlich als Regel anlegen“.</div>
+              <div class="sammel" id="k-sammel" style="padding:6px 0">
+                <label class="reihe" style="cursor:pointer"><input type="checkbox" id="k-alle"> <span id="k-anzahl-gewaehlt">Alle auswählen</span></label>
+                <span style="flex:1"></span>
+                <button class="btn klein" data-ksammel="umschalten" disabled>Ignorieren</button>
+                <button class="btn klein gefahr" data-ksammel="loeschen" disabled>Löschen</button></div>
+              <div id="k-liste"></div>
+            </div></div>
+          <div class="karte klappbar zu" data-karte="e-test"><div class="karte-kopf"><h3>Ausprobieren</h3><span class="info">Text eingeben, wie ihn die Spracherkennung liefert</span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="reihe"><input type="text" id="test-text" placeholder="z. B. Äste schlicht ein" style="flex:1"><button class="btn primaer" id="test-los">Testen</button></div>
+              <div id="test-ergebnis" style="margin-top:8px"></div>
+            </div></div>
+        </div>
+      </div>
+
+      <!-- ---------------- Speicherung -->
+      <div class="zwei" id="e-speicherung" hidden>
+        <div class="karte klappbar infokarte" data-karte="i-speicherung"><div class="karte-kopf"><h3>Was passiert auf dieser Seite</h3><span class="info"></span><div class="aktionen"></div></div>
+          <div class="karte-inhalt info-text">
+<p>Jede gesprochene Aufnahme ist wertvoll: Sie zeigt, wie gut die Erkennung bei euch zu Hause wirklich funktioniert, und sie ist – sobald feststeht, was gesagt wurde – Material für das Training deines eigenen Sprachmodells. Auf dieser Seite legst du fest, welche Aufnahmen gespeichert werden, wie lange sie im Home Assistant bleiben und ob sie nach Google Drive hochgeladen werden, von wo sich das Trainingsprogramm auf deinem PC sie holt.</p>
+<div class="fluss"><span class="k ">Befehl oder Trainingssatz</span><span class="p">→</span><span class="k add">Aufnahme im Home Assistant<small>Medien → stt_korrektur</small></span><span class="p">→</span><span class="k ">richtiger Text steht fest<small>ausgeführt oder von dir bearbeitet</small></span><span class="p">→</span><span class="k ">Google Drive<small>Aufnahme + Textliste</small></span><span class="p">→</span><span class="k ">Training am PC</span></div>
+<div class="info-spalten"><div>
+<p><b>Aufnahme:</b> Ist „Audio speichern“ eingeschaltet, legt das Add-on jeden Sprachbefehl aus dem Alltag als Tondatei ab (Medien → stt_korrektur). Diese Alltagsaufnahmen sind die ehrlichste Prüfung, wie gut dein Modell ist, und – wenn ihr Text feststeht – auch Trainingsmaterial. Aufnahmen aus Trainingsrunden werden immer gespeichert. Unter „Lokal aufbewahren“ stellst du ein, nach wie vielen Tagen Aufnahmen vom Home Assistant gelöscht werden, damit der Speicher nicht voll läuft. Gelöscht wird aber erst, wenn die Aufnahme sicher in Google Drive liegt und du sie nicht mehr prüfen musst.</p>
+<p><b>Aufnahmestatistik:</b> Zeigt, wie viele Aufnahmen es gibt und wie sie ins Training eingehen: als Trainingsaufnahme mit vorgegebenem Satz, als ausgeführter Befehl, mit von dir korrigiertem Text, als „Leer“ – oder noch gar nicht, weil sie ignoriert, kein gültiger Befehl oder noch ungeprüft sind. Für ignorierte und ungeprüfte gibt es einen Knopf, der dich direkt zur Prüfliste im Training bringt.</p>
+</div><div>
+<p><b>Google Drive:</b> Das Add-on lädt automatisch alle Aufnahmen hoch, bei denen der richtige Text feststeht, und dazu eine laufend aktualisierte Liste mit allen Texten (metadata.csv). Ungeprüfte, ignorierte und ungültige Aufnahmen bleiben nur im Home Assistant. Auf deinem PC synchronisiert „Google Drive für Desktop“ den Ordner, und das Trainingsprogramm liest die Aufnahmen direkt von dort – du musst nichts von Hand kopieren.</p>
+<p><b>Einrichtung in Google Cloud:</b> Damit das Add-on in dein Google Drive schreiben darf, brauchst du einmalig eigene Zugangsdaten von Google. Die Schritt-für-Schritt-Anleitung steht in der Karte. Das Client-Secret wird nach dem Speichern nie wieder angezeigt.</p>
+<p><b>Systemzustand:</b> Zeigt, wie viele Dateien und Verbindungen das Add-on gerade offen hat. Das brauchst du nur bei der Fehlersuche, z. B. wenn Home Assistant langsam wird.</p>
+</div></div></div></div>
+
+        <div>
+          <div class="karte klappbar" data-karte="e-aufnahme"><div class="karte-kopf"><h3>Aufnahme</h3><span class="info" id="aufnahme-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="zeile"><div class="mitte"><div class="titel">Audio speichern</div>
+                <div class="hinweis">alle Befehle – sie sind die Testmenge. Ablage: Medien → stt_korrektur</div></div>
+                <label class="schalter"><input type="checkbox" id="audio_speichern"><span></span></label></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Lokal aufbewahren</div>
+                <div class="hinweis">gelöscht wird erst, wenn die Aufnahme in Google Drive liegt; offene Einträge bleiben</div></div>
+                <div class="reihe" style="flex:none"><input type="number" id="aufbewahrung_tage" min="1" max="365" style="width:70px"> Tage</div></div>
+            </div></div>
+          <div class="karte"><div class="karte-kopf"><h3>Aufnahmestatistik</h3><span class="info">lokal und in Drive</span></div>
+            <div class="karte-inhalt" id="s-statistik"></div></div>
+        </div>
+        <div>
+          <div class="karte"><div class="karte-kopf"><h3>Google Drive</h3><span class="info" id="d-info"></span>
+            <div class="aktionen"><button class="btn subtil klein" id="d-jetzt">Jetzt hochladen</button></div></div>
+            <div class="karte-inhalt">
+              <div id="d-status" style="margin-bottom:10px"></div>
+              <div class="feld"><label class="feldname" for="d-client">Client-ID</label><input type="text" id="d-client" placeholder="….apps.googleusercontent.com"></div>
+              <div class="feld"><label class="feldname" for="d-secret">Client-Secret</label><input type="text" id="d-secret"></div>
+              <div class="feld"><label class="feldname" for="d-ordner">Ordner in Drive</label><input type="text" id="d-ordner" placeholder="STT-Korrektur"></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Automatisch hochladen</div>
+                <div class="hinweis">jede Aufnahme mit Text plus laufend aktualisierte metadata.csv</div></div>
+                <label class="schalter"><input type="checkbox" id="d-auto"><span></span></label></div>
+              <div class="reihe" style="margin-top:8px"><button class="btn" id="d-speichern">Speichern</button>
+                <button class="btn primaer" id="d-verbinden">Verbinden</button><button class="btn gefahr" id="d-trennen">Trennen</button></div>
+            </div></div>
+          <div class="karte klappbar zu" data-karte="d-einrichtung"><div class="karte-kopf"><h3>Einrichtung in Google Cloud</h3><span class="info">einmalig</span><div class="aktionen"></div></div>
+            <div class="karte-inhalt"><ol class="hinweis" style="padding-left:18px;margin:0">
+              <li>console.cloud.google.com → neues Projekt anlegen</li>
+              <li>„APIs &amp; Dienste“ → Bibliothek → <b>Google Drive API</b> aktivieren</li>
+              <li>„OAuth-Zustimmungsbildschirm“ → Typ <b>Extern</b>, App-Name z. B. „STT-Korrektur“, deine E-Mail. Danach Status <b>„In Produktion“</b> – im Status „Test“ läuft die Anmeldung nach 7 Tagen ab.</li>
+              <li>„Anmeldedaten“ → <b>OAuth-Client-ID</b> → Typ <b>„Fernseher und Geräte mit begrenzter Eingabe“</b></li>
+              <li>Client-ID und Client-Secret hier eintragen → Speichern → Verbinden → Code auf der Google-Seite eingeben</li></ol></div></div>
+          <div class="karte klappbar zu" data-karte="s-system"><div class="karte-kopf"><h3>Systemzustand</h3><span class="info" id="sys-info"></span>
+            <div class="aktionen"><button class="btn subtil klein" id="sys-pruefen">Prüfen</button></div></div>
+            <div class="karte-inhalt" id="sys-inhalt"><div class="hinweis">Offene Dateien und Verbindungen des Add-ons.</div></div></div>
+        </div>
+      </div>
+
+      <!-- ---------------- Geräte und Namen -->
+      <div class="zwei" id="e-geraete" hidden>
+        <div class="karte klappbar infokarte" data-karte="i-geraete"><div class="karte-kopf"><h3>Was passiert auf dieser Seite</h3><span class="info"></span><div class="aktionen"></div></div>
+          <div class="karte-inhalt info-text">
+<p>Diese Seite hat zwei Aufgaben. Erstens bestimmt sie, <b>welche Wörter das Add-on kennt</b>: Nur Wörter, die hier bekannt sind, kann die Korrektur richtigstellen. Zweitens bestimmt sie, <b>welche Sätze für dein Sprachtraining verwendet werden</b>: Aus allen Karten zusammen baut das Add-on die Trainingssätze, die du später in den Trainingsrunden vorliest. Fast alles kommt automatisch aus Home Assistant – du entscheidest nur noch, was davon wirklich zu euch passt.</p>
+<div class="info-spalten"><div>
+<p><b>Begriffe und Home-Assistant-Sätze:</b> Das Add-on liest aus Home Assistant alle Namen ein, die für die Sprachsteuerung freigegeben sind: Geräte und ihre Aliase, Räume, die Sätze deiner Automationen und deine eigenen Sätze. Das ist der Wortschatz der Korrektur. Änderst du in Home Assistant einen Namen oder Alias, tippe hier auf „Aktualisieren“. Darunter lädt das Add-on die offiziellen Satzregeln von Home Assistant. Mit ihnen prüft es jeden Trainingssatz, bevor er dir vorgeschlagen wird – Sätze, die Home Assistant gar nicht verstehen würde, kommen so gar nicht erst ins Training.</p>
+<p><b>Geräte und Namen:</b> Hier siehst du alle Geräte, die in Home Assistant für Sprachassistenten freigegeben sind, mit allen ihren Namen und Aliasen. Entferne das Häkchen bei Geräten, die ihr nie per Sprache schaltet – für sie werden dann keine Trainingssätze gebildet. Tippe einzelne Namen an, die niemand von euch verwendet; auch diese verschwinden aus dem Training. So übst du nur, was ihr wirklich sagt.</p>
+<p><b>Schaltwörter:</b> Die kleinen Wörter, mit denen ihr Geräte schaltet: „ein“, „aus“, „an“, „schalte …“, „mach …“, „bitte“ und so weiter. Das Add-on kombiniert sie mit deinen Gerätenamen zu Trainingssätzen. Schalte die Wörter ab, die bei euch niemand verwendet – Sätze damit kommen dann nicht mehr ins Training.</p>
+<p><b>Befehlsgruppen:</b> Befehle, die kein bestimmtes Gerät haben: Musik steuern (weiter, Pause, lauter …), Musik abspielen, Timer, Wecker, Ankündigungen und die Uhrzeit. Schalte die Gruppen ein, die ihr benutzt. Für jede Gruppe sind typische Sätze hinterlegt; mit „Sätze anpassen“ kannst du sie so umschreiben und ergänzen, wie ihr tatsächlich sprecht – zum Beispiel „Zufallsmodus“ statt „zufällig“.</p>
+</div><div>
+<p><b>Automatisationen:</b> Das Add-on liest von allen aktiven Automationen mit Sprachauslöser – und von allen aktiven Sentence-Nodes in Node-RED – die dort hinterlegten Sätze bzw. Satzkombinationen ein, um sie für dein Training zu verwenden. Hier werden dir alle diese Automationen angezeigt, und du entscheidest, ob sie in dein Sprachtraining einfließen sollen. Soll eine Automation nicht trainiert werden, schalte einfach den Schalter daneben aus. Automationen für Musik und Wecker sind von Anfang an aus, weil die Befehlsgruppen diese Befehle mit echten Namen besser abdecken.</p>
+<p><b>Eigene Sätze:</b> Hast du in Home Assistant eigene Sprachbefehle als Dateien angelegt (Ordner custom_sentences), liest das Add-on die Sätze daraus ein. Wie bei den Automationen entscheidest du mit dem Schalter, ob sie ins Training kommen. Sie sind von Anfang an aus, weil die Befehlsgruppen Timer, Wecker, Ankündigung und Uhrzeit meist schon abdecken.</p>
+<p><b>Mediennamen:</b> Damit „spiel Ö3“ oder „spiel meine Lieblingsplaylist“ richtig erkannt wird, muss die Spracherkennung diese Namen üben. Trage hier eure Playlists, Radiosender und Künstler ein – genau so geschrieben wie in Music Assistant. Das Add-on bildet daraus Abspiel-Sätze für das Training; wie viele je Name, stellst du unten ein.</p>
+<p><b>Ankündigungstexte:</b> Für den Befehl „Ankündigung …“ braucht das Training Beispieltexte, z. B. „Essen ist fertig“. Trage hier ein, was ihr typischerweise durchsagt. Vermeide Zeitangaben wie „in 10 Minuten“ – die versteht Home Assistant als Timer.</p>
+</div></div>
+<p class="hinweis">Die Begriffe wirken sofort auf die Korrektur. Alle anderen Einstellungen verändern die Sätze für künftige Trainingsrunden. Hast du Namen umbenannt oder entfernt, zeigt dir Training → „Abgleich mit Home Assistant“, welche schon aufgenommenen Trainingstexte nicht mehr passen.</p></div></div>
+        <div>
+          <div class="karte klappbar zu" data-karte="g-begriffe"><div class="karte-kopf"><h3>Begriffe und Home-Assistant-Sätze</h3><span class="info" id="begriffe-stand"></span>
+            <div class="aktionen"><button class="btn subtil klein" id="begriffe-neu">↻ Aktualisieren</button></div></div>
+            <div class="karte-inhalt">
+              <div class="feldname">Begriffe</div>
+              <div class="hinweis" style="margin-bottom:6px">Alle Wörter, die die Korrektur kennt – aus Home Assistant: für Assist freigegebene Geräte mit Aliasen, Bereiche, Satz-Auslöser von Automationen, eigene Sätze und Aktionswörter. Nach Änderungen in Home Assistant „Aktualisieren“.</div>
+              <input type="search" id="suche" placeholder="Begriff suchen, z. B. schlicht" style="margin-bottom:8px">
+              <div id="suchergebnis"></div><div id="begriffe"></div>
+              <div class="feldname" style="margin-top:16px">Home-Assistant-Sätze <span class="hinweis" id="i-kurz"></span></div>
+              <div class="hinweis" style="margin-bottom:8px">Jeder Gerätesatz wird mit den offiziellen Satzregeln geprüft – was Assist nicht oder falsch versteht, kommt nicht ins Training.</div>
+              <div class="feld"><label class="feldname">Stand</label><select id="i-modus"><option value="version">passend zu meiner Home-Assistant-Version</option><option value="github">neuester Stand von GitHub</option></select></div>
+              <div class="feld" id="i-url-feld"><label class="feldname">GitHub-Adresse</label><input type="text" id="i-url"></div>
+              <div class="feld"><label class="feldname">Sprache</label><input type="text" id="i-sprache" style="width:80px"></div>
+              <div class="reihe"><button class="btn" id="i-laden">Jetzt laden</button></div>
+              <div class="hinweis" id="i-status" style="margin-top:6px"></div>
+            </div></div>
+<div class="karte klappbar" data-karte="g-geraete"><div class="karte-kopf"><h3>Geräte und Namen</h3><span class="info" id="g-info"></span>
+            <div class="aktionen"><button class="btn subtil klein" id="g-laden">↻ Aus Home Assistant laden</button></div></div>
+            <div class="karte-inhalt">
+              <div class="hinweis" style="margin-bottom:4px">Häkchen weg bei Geräten, die du nie per Sprache schaltest. Namen antippen, die du nie sagst.</div>
+              <div id="g-geraete"></div></div></div>
+<div class="karte klappbar zu" data-karte="g-woerter"><div class="karte-kopf"><h3>Schaltwörter</h3><span class="info" id="w-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt"><div class="hinweis">Abgewählte Wörter verwendest du nicht – Sätze damit kommen nicht ins Training.</div><div id="w-liste"></div></div></div>
+<div class="karte klappbar" data-karte="g-gruppen"><div class="karte-kopf"><h3>Befehlsgruppen</h3><span class="info" id="pg-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt" id="pr-gruppen"></div></div>
+        </div>
+        <div>
+<div class="karte klappbar zu" data-karte="g-auto"><div class="karte-kopf"><h3>Automatisationen</h3><span class="info" id="qa-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt"><div class="hinweis">Welche Satz-Auslöser ausgeschrieben werden – aus Automationen und aus aktiven Sentence-Nodes in Node-RED. Medien- und Wecker-Automationen sind standardmäßig aus – die Befehlsgruppen decken sie mit echten Namen ab.</div>
+              <div id="qa-liste"></div></div></div>
+<div class="karte klappbar zu" data-karte="g-eigene"><div class="karte-kopf"><h3>Eigene Sätze</h3><span class="info" id="qe-info"></span><div class="aktionen"></div></div>
+            <div class="karte-inhalt"><div class="hinweis">Custom Sentences – standardmäßig aus, die Befehlsgruppen (Timer, Wecker, Ankündigung, Uhrzeit) decken sie ab.</div>
+              <div id="qe-liste"></div></div></div>
+<div class="karte klappbar" data-karte="g-medien"><div class="karte-kopf"><h3>Mediennamen</h3><span class="info">genau wie in Music Assistant</span>
+            <div class="aktionen"><button class="btn klein" id="m-plus">+ Name</button></div></div>
+            <div class="karte-inhalt">
+              <div id="m-neu" hidden class="reihe" style="margin-bottom:10px">
+                <select id="m-art" style="width:auto"><option value="playlisten">Playlist</option><option value="radiosender">Radiosender</option><option value="kuenstler">Künstler</option></select>
+                <input type="text" id="m-name" placeholder="Name wie in Music Assistant" style="flex:1;min-width:150px">
+                <button class="btn primaer" id="m-ok">Hinzufügen</button></div>
+              <div id="m-listen"></div>
+              <div class="reihe" style="margin-top:10px"><div><label class="feldname" for="pr-pro-name">Sätze je Name</label>
+                <input type="number" id="pr-pro-name" min="1" max="20" style="width:80px"></div>
+                <span class="hinweis" style="align-self:end;padding-bottom:7px">je Playlist, Sender und Künstler</span></div>
+            </div></div>
+<div class="karte klappbar zu" data-karte="g-ankuendigung"><div class="karte-kopf"><h3>Ankündigungstexte</h3><span class="info" id="an-info"></span>
+            <div class="aktionen"><button class="btn plus" id="an-plus" title="Text hinzufügen">+</button></div></div>
+            <div class="karte-inhalt"><div class="hinweis" style="margin-bottom:6px">für „Ankündigung …“ – keine Zeitangaben („in 10 Minuten“ versteht Home Assistant als Timer)</div>
+              <div class="chips" id="an-liste"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ---------------- Training -->
+      <div class="zwei" id="e-training" hidden>
+        <div class="karte klappbar infokarte" data-karte="i-etraining"><div class="karte-kopf"><h3>So funktioniert das Training</h3><span class="info"></span><div class="aktionen"></div></div>
+          <div class="karte-inhalt info-text">
+<p>Die Spracherkennung Whisper ist auf allgemeines Deutsch trainiert. Eure Gerätenamen, euren Dialekt und den Klang eurer Echos kennt sie nicht – deshalb verwechselt sie z. B. „Esstischlicht“ mit „Pestisch schlicht“. Beim Training bringst du Whisper genau das bei: Du liest Sätze vor, das Add-on speichert jede Aufnahme zusammen mit dem richtigen Text, und auf deinem PC entsteht daraus ein eigenes, auf euch angepasstes Modell. Das Add-on nimmt dir dabei die Planung ab: Es weiß, welche Sätze noch fehlen, und stellt dir jedes Mal eine passende Runde zusammen.</p>
+<div class="fluss-titel">1 · Aufnehmen – drei Wege</div>
+<p style="margin:6px 0 2px"><b>Dauer-Stream</b> (für Trainingsrunden empfohlen): Das Echo schickt die ganze Zeit Ton an das Add-on, ohne dass du „Alexa“ sagen musst. Du liest einfach den angezeigten Satz vor, machst eine kurze Pause, und das Add-on schneidet die Aufnahme dort ab. Dabei wird nichts geschaltet. Dafür stellst du am Echo vorübergehend einen eigenen Assistenten „Training“ ein – wie, steht unten unter „Einrichtung in Home Assistant“.</p>
+<div class="fluss"><span class="k ">Echo<small>Aktivierungswort-Engine „Home Assistant“</small></span><span class="p">→</span><span class="k ha">Assistent „Training“<small>schickt laufend Ton</small></span><span class="p">→</span><span class="k add">STT-Korrektur<small>schneidet an den Pausen</small></span><span class="p">→</span><span class="k ">Aufnahme + richtiger Satz</span></div>
+<p style="margin:0 0 2px"><b>Alexa-Modus</b>: Du sagst vor jedem Satz „Alexa“, ganz normal über deinen gewohnten Assistenten. Solange eine Trainingsrunde läuft, speichert das Add-on die Aufnahme mit dem angezeigten Satz und gibt nichts an Home Assistant weiter – es wird also nichts geschaltet. Weil Amazons Aktivierungswort-Erkennung nach zu vielen „Alexa“ kurz hintereinander aussteigt, legt die Runde regelmäßig eine Verschnaufpause ein.</p>
+<div class="fluss"><span class="k ">Echo<small>„Alexa, Couchlicht ein“</small></span><span class="p">→</span><span class="k ha">gewohnter Assistent</span><span class="p">→</span><span class="k add">STT-Korrektur<small>Runde läuft → nur speichern</small></span><span class="p">→</span><span class="k ">Aufnahme + richtiger Satz</span></div>
+<p style="margin:0 0 2px"><b>Alltag</b>: Jeder normale Sprachbefehl wird gespeichert (Einstellungen → Speicherung). Hat Home Assistant ihn angenommen (✓ ausgeführt), geht er automatisch ins Training – mit dem Text, der an Home Assistant ging (bei einer Regel: der korrigierte Text). Was nicht angenommen wurde, steht unter Befehle auf „● zu prüfen“ und zählt erst, wenn du es bearbeitet hast: Text korrigieren, „Leer (trotzdem trainieren)“ für Geräusch und Fernseher, „kein gültiger Befehl“ oder ignorieren. Auch ausgeführte Befehle kannst du nachträglich bearbeiten – z. B. wenn der Fernseher Alexa geweckt hat.</p>
+<div class="fluss"><span class="k ">Echo<small>„Alexa, Couchlicht ein“</small></span><span class="p">→</span><span class="k ha">Home Assistant<small>Sprachassistent</small></span><span class="p">→</span><span class="k add">STT-Korrektur<small>nimmt den Ton entgegen</small></span><span class="p">→</span><span class="k ">Spracherkennung<small>z. B. Whisper</small></span><span class="p">→</span><span class="k add">STT-Korrektur<small>prüft und korrigiert den Text</small></span><span class="p">→</span><span class="k ha">Home Assistant<small>schaltet</small></span></div>
+<div class="fluss-titel">2 · Wie die Sätze für eine Runde entstehen</div>
+<ul style="margin-top:6px">
+<li><b>Satzvorrat:</b> Aus allem, was unter Einstellungen → Geräte und Namen ausgewählt ist – Geräte mit ihren Namen, Schaltwörter, Befehlsgruppen, Automationen, eigene Sätze, Mediennamen und Ankündigungen – bildet das Add-on alle möglichen Trainingssätze und prüft jeden mit den Satzregeln von Home Assistant.</li>
+<li><b>Trainingsplan:</b> Für jedes Gerät, jede Automation und jede Befehlsgruppe legt das Add-on ein Ziel fest, wie viele Aufnahmen es braucht. Mehr bekommt, was ihr oft benutzt, was oft falsch erkannt wurde, was ähnlich klingt wie etwas anderes und was sehr kurz ist. Dieses Ziel wird auf die Personen (nach ihrem Anteil, rechts) und auf die Echos verteilt – ein Gerät, das meist im Wohnzimmer geschaltet wird, bekommt dort die meisten Aufnahmen.</li>
+<li><b>Nächste Runde:</b> Tippst du im Training auf „Nächste Runde zusammenstellen“, nimmt das Add-on für die gewählte Person am gewählten Echo zuerst die größten Lücken, bevorzugt Sätze, die noch nie aufgenommen wurden, und legt fest, wie oft jeder Satz gesprochen wird (2-mal, bei kurzen oder schwierigen Sätzen bis zu 4-mal).</li>
+<li><b>So nimmst du Einfluss:</b> Häkchen und Namen unter Geräte und Namen, eigene Satzformen bei den Befehlsgruppen, der Anteil jeder Person – und in jeder Runde kannst du Sätze, die nicht passen, einfach aus der Liste löschen oder mit „Freie Runde“ nur bestimmte Sätze (z. B. alle mit „Licht“) aufnehmen.</li>
+</ul>
+<div class="fluss-titel">3 · Vom Aufnehmen zum eigenen Modell</div>
+<div class="fluss"><span class="k ">Prüfen<small>Prüfliste, Abgleich, Rechtschreibung</small></span><span class="p">→</span><span class="k ">Google Drive<small>lädt automatisch hoch</small></span><span class="p">→</span><span class="k ">PC mit NVIDIA-Grafikkarte<small>Trainingsprogramm für Windows</small></span><span class="p">→</span><span class="k ">Bericht<small>vorher / nachher</small></span><span class="p">→</span><span class="k ha">Whisper-Add-on<small>eigenes Modell eintragen</small></span></div>
+<p>Ist der Trainingsstand erreicht, lädst du unter Training → Trainingsdaten das Trainingsprogramm für Windows herunter. Es holt sich die Aufnahmen aus deinem Google-Drive-Ordner, trainiert damit Whisper und vergleicht am Ende auf euren echten Alltagsbefehlen, wie oft das alte und das neue Modell richtig lagen. Das fertige Modell kopierst du in den Ordner des Whisper-Add-ons und trägst es dort als eigenes Modell ein.</p>
+<p class="hinweis">Auf dieser Seite: <b>Reihenfolge mischen</b> (Sätze nicht als Aufzählung vorlesen), <b>Pause</b> und <b>Schwelle</b> (wann der Dauer-Stream eine Aufnahme beendet und was als Sprache zählt), <b>Verschnaufpause</b> für den Alexa-Modus, <b>Diagnose</b> bei Problemen mit dem Stream und rechts die <b>Personen</b> mit ihrem Anteil an der Nutzung.</p></div></div>
+
+        <div>
+          <div class="karte klappbar" data-karte="et-training"><div class="karte-kopf"><h3>Training</h3><div class="aktionen"></div></div>
+            <div class="karte-inhalt">
+              <div class="zeile"><div class="mitte"><div class="titel">Reihenfolge mischen</div><div class="hinweis">empfohlen – sonst klingt es nach Aufzählung</div></div>
+                <label class="schalter"><input type="checkbox" id="mischen"><span></span></label></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Pause zwischen Sätzen: <span id="a-pause-wert"></span></div>
+                <div class="hinweis">Dauer-Stream: so lange Stille beendet eine Aufnahme. Sätze werden mittendrin geteilt → erhöhen.</div></div>
+                <input type="range" id="a-pause-s" min="0.3" max="3" step="0.1" style="width:140px"></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Schwelle über Grundrauschen: <span id="a-schwelle-wert"></span></div>
+                <div class="hinweis">ab diesem Abstand zählt es als Sprache. Geräusche lösen aus → erhöhen.</div></div>
+                <input type="range" id="a-schwelle-db" min="4" max="30" step="1" style="width:140px"></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Alexa-Modus: Verschnaufpause</div>
+                <div class="hinweis">Amazons Erkennung steigt nach zu vielen „Alexa“ aus. Nach so vielen Aufnahmen pausiert die Runde.</div></div>
+                <div class="reihe" style="flex:none"><input type="number" id="a-block" min="1" max="200" style="width:64px"> Aufn. /
+                  <input type="number" id="a-block-min" min="0" max="60" step="0.5" style="width:64px"> min</div></div>
+              <div class="zeile"><div class="mitte"><div class="titel">Diagnose</div>
+                <div class="hinweis">zeichnet 20 s lang auf, was Home Assistant schickt. Währenddessen ein paar Sätze sprechen.</div></div>
+                <div class="reihe" style="flex:none"><button class="btn klein" id="a-diag">Diagnose starten</button>
+                  <a class="btn klein" id="a-diag-zip" href="api/aufnahme/diagnose.zip" download hidden>⬇ ZIP</a></div></div>
+            </div></div>
+          <div class="karte klappbar zu" data-karte="et-einrichtung"><div class="karte-kopf"><h3>Einrichtung in Home Assistant</h3><span class="info">für den Dauer-Stream</span><div class="aktionen"></div></div>
+            <div class="karte-inhalt hinweis">
+              <b>Einmalig</b>
+              <ol style="padding-left:18px;margin:4px 0 8px">
+                <li>Einstellungen → Geräte &amp; Dienste → <b>Wyoming Protocol</b> → STT-Korrektur → ⋮ → <b>Neu laden</b></li>
+                <li>Einstellungen → Sprachassistenten → <b>Assistent hinzufügen</b>, Name „Training“</li>
+                <li>Im Assistenten „Training“: ⋮ → <b>Streaming-Aktivierungswort hinzufügen</b> → Engine „stt_korrektur_training“</li></ol>
+              <b>Für jede Runde im Dauer-Stream</b>
+              <ol style="padding-left:18px;margin:4px 0 0">
+                <li>Gerät des Echo: Aktivierungswort-Engine <b>Home Assistant</b>, Assistent <b>Training</b></li>
+                <li>Im Training muss „Stream verbunden“ stehen und der Pegel ausschlagen</li>
+                <li>Danach zurück auf die Amazon-Engine und deinen normalen Assistenten</li></ol>
+            </div></div>
+        </div>
+        <div>
+          <div class="karte klappbar" data-karte="et-personen"><div class="karte-kopf"><h3>Personen</h3><span class="info">nur Haushaltsmitglieder</span>
+            <div class="aktionen"><button class="btn klein" id="p-neu">+ Person</button></div></div>
+            <div class="karte-inhalt">
+              <div class="hinweis" style="margin-bottom:6px">Der Anteil sagt, wie oft die Person den Sprachassistenten benutzt – danach verteilt der Trainingsplan die Aufnahmen.</div>
+              <div id="p-liste"></div>
+              <button class="btn primaer" id="p-speichern" style="margin-top:8px">Speichern</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<audio id="spieler"></audio>
+<div class="meldung" id="meldung"></div>
+
+<script>
+// ============================================================ Grundlagen
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = t => String(t || "").toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "s").replace(/[^a-z0-9]/g, "");
+const KLAPP = `<button class="klapp" title="Auf-/Zuklappen"><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
+const STATUS = { eindeutig: "eindeutig", korrigiert: "korrigiert", korrekturliste: "Korrekturliste", kein_abgleich: "kein Abgleich",
+  leer: "kein Text", aktion_ungueltig: "Aktion passt nicht", aktion_fehlt: "Aktion fehlt", fehler: "Fehler", ignoriert: "ignoriert", offen: "offen" };
+const HA = { ausgefuehrt: ["✓ ausgeführt", "b-gut"], nicht_verstanden: ["✗ nicht verstanden", "b-schlecht"],
+  ohne_wirkung: ["⚠ ohne Wirkung", "b-warn"], fehler: ["✗ Fehler", "b-schlecht"], unklar: ["? unklar", "b-grau"] };
+const lsLesen = (k, s) => { try { const v = localStorage.getItem(k); return v === null ? s : v; } catch (e) { return s; } };
+const lsSchreiben = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+async function api(pfad, opt = {}) {
+  const r = await fetch("api/" + pfad, { headers: { "Content-Type": "application/json" }, ...opt });
+  if (!r.ok) { let t = await r.text(); try { t = JSON.parse(t).fehler || t; } catch (e) {} throw new Error(t || r.status); }
+  return r.json();
+}
+const post = (pfad, daten) => api(pfad, { method: "POST", body: JSON.stringify(daten ?? {}) });
+function melden(text) {
+  const m = $("#meldung"); m.textContent = text; m.classList.add("zeigen");
+  clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove("zeigen"), 2400);
+}
+function gespeichert(el) {   // kurzes „✓ gespeichert“ neben dem Bedienelement
+  if (!el) return;
+  const ziel = el.closest(".zeile, .feld") || el.parentElement;
+  let s = ziel.querySelector(":scope > .gespeichert");
+  if (!s) { s = document.createElement("span"); s.className = "gespeichert"; ziel.appendChild(s); }
+  s.textContent = "✓ gespeichert"; clearTimeout(s._t); s._t = setTimeout(() => s.remove(), 1800);
+}
+
+// ---------- Design (hell / dunkel / System)
+const DESIGNS = { system: "System", hell: "Hell", dunkel: "Dunkel" };
+function designZeigen() { $("#design").textContent = DESIGNS[document.documentElement.dataset.design] || DESIGNS.system; }
+$("#design").onclick = () => {
+  const n = { system: "hell", hell: "dunkel", dunkel: "system" }[document.documentElement.dataset.design] || "system";
+  document.documentElement.dataset.design = n; lsSchreiben("design", n); designZeigen();
+};
+designZeigen();
+
+// ---------- Karten auf-/zuklappen (Zustand je Karte gemerkt)
+$$(".karte.klappbar").forEach(k => {
+  const a = k.querySelector(":scope > .karte-kopf .aktionen"); if (a) a.insertAdjacentHTML("beforeend", KLAPP);
+  const z = lsLesen("karte:" + k.dataset.karte, null);
+  if (z !== null) k.classList.toggle("zu", z === "zu");
+});
+document.addEventListener("click", ev => {
+  const kopf = ev.target.closest(".karte.klappbar > .karte-kopf"); if (!kopf) return;
+  if (ev.target.closest(".aktionen > :not(.klapp), input, select, a")) return;
+  const k = kopf.parentElement; k.classList.toggle("zu");
+  lsSchreiben("karte:" + k.dataset.karte, k.classList.contains("zu") ? "zu" : "auf");
+});
+
+// ---------- Haupt-Reiter
+const LADEN = { uebersicht: () => ladeUebersicht(), befehle: () => ladeBefehle(), training: () => ladeTraining(), einstellungen: () => ladeEinstellungen() };
+function zeigeTab(tab, unter) {
+  $$("#haupt-nav button").forEach(b => b.classList.toggle("an", b.dataset.tab === tab));
+  $$("main > section").forEach(s => s.hidden = s.id !== "tab-" + tab);
+  lsSchreiben("tab", tab);
+  if (unter && tab === "befehle") { bFilter = "b:" + unter; lsSchreiben("bfilter2", bFilter); }
+  else if (unter) zeigeEinst(unter);
+  LADEN[tab]().catch(err => melden("Fehler: " + err.message));
+}
+$$("#haupt-nav button").forEach(b => b.onclick = () => zeigeTab(b.dataset.tab));
+document.addEventListener("click", ev => { const g = ev.target.closest("[data-gehe]"); if (g) zeigeTab(g.dataset.gehe, g.dataset.e); });
+
+// ---------- Audio
+function abspielen(name) { const s = $("#spieler"); s.src = "api/audio/" + encodeURIComponent(name); s.play(); }
+const einKnopf = (name, label) => `<span class="reihe" style="gap:2px"><button class="btn klein" data-spielen="${esc(name)}">▶ ${label}</button>` +
+  `<a class="btn klein subtil" title="Herunterladen" href="api/audio/${encodeURIComponent(name)}?download=1" download="${esc(name)}">⬇</a></span>`;
+const audioKnoepfe = (name, name2) => !name ? "" : `<div class="reihe" data-testbox>` +
+  (name2 ? einKnopf(name, "Original") + einKnopf(name2, "Aufbereitet") : einKnopf(name, "Anhören")) +
+  `<button class="btn klein" data-test="${esc(name)}" data-test2="${esc(name2 || "")}">🔍 Testen</button></div>`;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-spielen]"); if (b) abspielen(b.dataset.spielen); });
+
+// Vergleich: Aufnahme an eine oder alle Spracherkennungen schicken
+let anbieterListe = null;
+document.addEventListener("click", async ev => {
+  const k = ev.target.closest("[data-test]");
+  if (k) {
+    const halter = k.closest("[data-testbox]").parentElement;
+    let box = halter.querySelector(".vergleich");
+    if (box) { box.remove(); return; }
+    if (!anbieterListe) anbieterListe = (await api("status")).anbieter;
+    box = document.createElement("div"); box.className = "vergleich";
+    box.dataset.audio = k.dataset.test; box.dataset.audio2 = k.dataset.test2;
+    box.innerHTML = `<div class="reihe"><select class="v-anbieter"><option value="alle">Alle Spracherkennungen</option>${
+        anbieterListe.map(a => `<option value="${esc(a.entity_id)}">${esc(a.name)}</option>`).join("")}</select>
+      <select class="v-fassung"><option value="o">Original</option>${k.dataset.test2 ? `<option value="a">Aufbereitet (gespeichert)</option>` : ""}
+        <option value="n">Mit aktuellen Einstellungen aufbereiten</option></select>
+      <button class="btn klein primaer v-los">Los</button></div><div class="v-ergebnis"></div>`;
+    k.closest("[data-testbox]").after(box);
+    return;
+  }
+  const los = ev.target.closest(".v-los"); if (!los) return;
+  const box = los.closest(".vergleich"), fassung = box.querySelector(".v-fassung").value;
+  const ziel = box.querySelector(".v-ergebnis");
+  los.disabled = true; ziel.innerHTML = `<div class="hinweis" style="margin-top:6px">Läuft … einige Sekunden</div>`;
+  try {
+    const r = await post("vergleich", { audio: fassung === "a" ? box.dataset.audio2 : box.dataset.audio,
+      anbieter: box.querySelector(".v-anbieter").value, neu_aufbereiten: fassung === "n" });
+    ziel.innerHTML = (r.hinweis ? `<div class="hinweis" style="margin-top:6px">${esc(r.hinweis)}</div>` : "") + r.ergebnisse.map(e => `<div class="res">
+      <b>${esc(e.name)}</b> <span class="hinweis">· ${e.dauer} s</span><br>${e.fehler
+        ? `<span style="color:var(--schlecht)">Fehler: ${esc(e.fehler)}</span>`
+        : `„${esc(e.text)}“ <span class="hinweis">→ Add-on: ${esc(STATUS[e.status] || e.status)} „${esc(e.ausgabe)}“</span>`}</div>`).join("");
+  } catch (err) { ziel.innerHTML = `<span style="color:var(--schlecht)">Fehler: ${esc(err.message)}</span>`; }
+  los.disabled = false;
+});
+function erklaerungHtml(liste) {
+  if (!liste || !liste.length) return "";
+  return `<div class="erkl">${liste.map(p => `<div>${!p.von ? "" : p.von === p.nach || !p.nach ? `„${esc(p.von)}“` : `„${esc(p.von)}“ → „${esc(p.nach)}“`}
+    <span class="hinweis">· ${esc(p.art)}</span>${(p.quellen || []).map(q => `<div class="quelle">↳ ${esc(q)}</div>`).join("")}</div>`).join("")}</div>`;
+}
+
+// ---------- Rechtschreibprüfung gegen den eigenen Wortschatz
+async function tippfehler(text) {
+  try { return await post("rechtschreibung", { text }); } catch (e) { return { vorschlag: text, aenderungen: [] }; }
+}
+const aenderungenText = liste => liste.map(([alt, neu]) => `„${alt}“ → „${neu}“`).join(", ");
+// Für Abfragen per Dialog: liefert den Text, mit dem gespeichert werden soll
+async function textGeprueft(text) {
+  const r = await tippfehler(text);
+  if (!r.aenderungen.length) return text;
+  return confirm(`Mögliche Tippfehler: ${aenderungenText(r.aenderungen)}\n\nOK = korrigieren zu „${r.vorschlag}“\nAbbrechen = so lassen`) ? r.vorschlag : text;
+}
+
+// ============================================================ Einstellungen (gemeinsam)
+let status = {};
+async function speichern(feld, wert, el) {
+  try { status.einstellungen = await post("einstellungen", { [feld]: wert }); gespeichert(el); einstellungenZeigen(); }
+  catch (err) { melden("Fehler: " + err.message); }
+}
+function zeigeEinst(e) {
+  $$("#e-nav button").forEach(b => b.classList.toggle("an", b.dataset.e === e));
+  ["sprache", "speicherung", "geraete", "training"].forEach(x => $("#e-" + x).hidden = x !== e);
+  lsSchreiben("einst", e);
+  ({ sprache: ladeSprache, speicherung: ladeSpeicherung, geraete: ladeGeraete, training: ladeEinstTraining })[e]().catch(err => melden("Fehler: " + err.message));
+}
+$$("#e-nav button").forEach(b => b.onclick = () => zeigeEinst(b.dataset.e));
+async function ladeEinstellungen() { zeigeEinst(lsLesen("einst", "sprache")); }
+
+// ---------- Sprache
+async function ladeSprache() { status = await api("status"); einstellungenZeigen(); ladeKorrekturliste(); }
+function einstellungenZeigen() {
+  const e = status.einstellungen || {}; if (!status.anbieter) return;
+  const sel = $("#anbieter");
+  sel.innerHTML = `<option value="">Automatisch (Whisper bevorzugt)</option>` +
+    status.anbieter.map(a => `<option value="${esc(a.entity_id)}">${esc(a.name)}</option>`).join("");
+  sel.value = e.stt_anbieter || "";
+  const aktiv = status.anbieter.find(a => a.entity_id === status.aktiver_anbieter);
+  $("#anbieter-info").textContent = status.anbieter.length ? `Aktuell verwendet: ${aktiv ? aktiv.name : status.aktiver_anbieter || "keine"}` : "Keine Spracherkennung gefunden.";
+  if (document.activeElement !== $("#stt_modell")) $("#stt_modell").value = e.stt_modell || "";
+  $("#stt-info").textContent = (aktiv ? aktiv.name : "automatisch") + (e.stt_modell ? " · " + e.stt_modell : "");
+  modellBadge(e);
+  const aufb = !!e.audio_aufbereiten;
+  $("#audio_aufbereiten").checked = aufb;
+  $("#hoehen_db").value = e.hoehen_db; $("#hoehen-wert").textContent = Math.round(e.hoehen_db) + " dB";
+  $("#kompressor_db").value = e.kompressor_db;
+  $("#kompressor-wert").textContent = Math.round(e.kompressor_db) ? "bis +" + Math.round(e.kompressor_db) + " dB" : "aus";
+  $("#aktivierungswort_entfernen").checked = e.aktivierungswort_entfernen;
+  $("#lautstaerke_angleichen").checked = e.lautstaerke_angleichen !== false;
+  ["#hoehen_db", "#kompressor_db", "#aktivierungswort_entfernen", "#lautstaerke_angleichen"].forEach(s => $(s).disabled = !aufb);
+  $("#audio-info").textContent = aufb ? "an" : "aus";
+  $("#audio_speichern").checked = e.audio_speichern;
+  if (document.activeElement !== $("#aufbewahrung_tage")) $("#aufbewahrung_tage").value = e.aufbewahrung_tage;
+  $("#aufnahme-info").textContent = (e.audio_speichern ? "speichern" : "nicht speichern") + " · " + e.aufbewahrung_tage + " Tage";
+  $("#ohne_sprache_verwerfen").checked = e.ohne_sprache_verwerfen !== false;
+  $("#klang-info").textContent = e.ohne_sprache_verwerfen !== false ? "an" : "aus";
+  $("#vereinheitlichen").checked = e.vereinheitlichen;
+  $("#verein-info").textContent = e.vereinheitlichen ? "an" : "aus";
+  const TYP = { light: "Lichter", switch: "Schalter", fan: "Ventilatoren", input_boolean: "Helfer-Schalter", media_player: "Mediaplayer",
+    cover: "Rollläden", lock: "Schlösser", valve: "Ventile", scene: "Szenen", script: "Skripte" };
+  const jeTyp = (status.statistik || {}).je_typ || {}, aktivT = new Set(e.vereinheitlichen_typen || []);
+  $("#typen").innerHTML = (status.vereinheitlichbar || []).map(t => `<div class="zeile"><div class="mitte"><div class="titel">${esc(TYP[t] || t)}
+      <span class="hinweis">(${esc(t)}) · ${jeTyp[t] || 0} freigegeben</span></div></div>
+    <label class="schalter"><input type="checkbox" data-typ="${esc(t)}" ${aktivT.has(t) ? "checked" : ""} ${e.vereinheitlichen ? "" : "disabled"}><span></span></label></div>`).join("");
+}
+function modellBadge(e) {
+  const b = $("#modell-badge"); b.hidden = !e.stt_modell; b.textContent = "● " + (e.stt_modell || "");
+}
+$("#anbieter").onchange = ev => speichern("stt_anbieter", ev.target.value, ev.target);
+$("#stt_modell").onchange = ev => speichern("stt_modell", ev.target.value.trim(), ev.target);
+["audio_aufbereiten", "aktivierungswort_entfernen", "lautstaerke_angleichen", "audio_speichern",
+ "ohne_sprache_verwerfen", "vereinheitlichen", "mischen"].forEach(id =>
+  $("#" + id).onchange = ev => speichern(id, ev.target.checked, ev.target));
+$("#aufbewahrung_tage").onchange = ev => speichern("aufbewahrung_tage", Number(ev.target.value), ev.target);
+$("#hoehen_db").oninput = ev => $("#hoehen-wert").textContent = ev.target.value + " dB";
+$("#hoehen_db").onchange = ev => speichern("hoehen_db", Number(ev.target.value), ev.target);
+$("#kompressor_db").oninput = ev => $("#kompressor-wert").textContent = Number(ev.target.value) ? "bis +" + ev.target.value + " dB" : "aus";
+$("#kompressor_db").onchange = ev => speichern("kompressor_db", Number(ev.target.value), ev.target);
+$("#typen").addEventListener("change", ev => {
+  if (!ev.target.dataset.typ) return;
+  speichern("vereinheitlichen_typen", $$("#typen [data-typ]").filter(x => x.checked).map(x => x.dataset.typ), ev.target);
+});
+async function testen() {
+  const text = $("#test-text").value; if (!text) return;
+  const r = await post("testen", { text });
+  $("#test-ergebnis").innerHTML = `<span class="badge ${r.status === "kein_abgleich" ? "b-schlecht" : "b-marke"}">${esc(STATUS[r.status] || r.status)}</span>
+    → „${esc(r.text)}“` + erklaerungHtml(r.erklaerung) +
+    (r.klang_vorschlag ? `<div class="hinweis" style="margin-top:4px">🔊 Klangvergleich (nur beobachten) hätte: „${esc(r.klang_vorschlag.text)}“ – ${
+      esc(r.klang_vorschlag.details.map(d => `„${d[0]}“ → „${d[1]}“ ${Number(d[2]).toFixed(2)}`).join(", "))}</div>` :
+      r.status === "kein_abgleich" ? `<div class="hinweis">Kein Wort passt zu einem bekannten Begriff.</div>` : "");
+}
+$("#test-los").onclick = testen;
+$("#test-text").onkeydown = ev => { if (ev.key === "Enter") testen(); };
+
+// ---------- Korrekturliste (Regeln)
+let korrekturen = [], kFilter = "korrigiert";
+const kGewaehlt = new Set();
+async function ladeKorrekturliste() { korrekturen = await api("korrekturen"); zeigeKorrekturliste(); }
+function zeigeKorrekturliste() {
+  const q = norm($("#k-suche").value);
+  const liste = korrekturen.filter(k => k.status === kFilter && (!q || norm(k.stt).includes(q) || norm(k.aenderung).includes(q)));
+  const regeln = korrekturen.filter(k => k.status === "korrigiert").length, ign = korrekturen.filter(k => k.status === "ignoriert").length;
+  $("#k-info").textContent = `${regeln} Regeln · ${ign} ignoriert`;
+  [...kGewaehlt].forEach(id => { if (!liste.some(k => k.id === id)) kGewaehlt.delete(id); });
+  $("#k-liste").innerHTML = liste.length ? liste.map(k => `<div class="zeile" data-kid="${k.id}" style="align-items:flex-start">
+      <input type="checkbox" data-kw="${k.id}" ${kGewaehlt.has(k.id) ? "checked" : ""} style="margin-top:8px">
+      <div class="mitte"><div class="titel">${esc(k.stt)}</div>
+        ${kFilter === "korrigiert" ? `<input type="text" value="${esc(k.aenderung)}" class="k-aenderung" style="margin-top:4px">` : ""}
+        <div class="hinweis" style="margin-top:3px">${k.anzahl ? k.anzahl + "× · " : ""}${esc(k.letztes || "")}</div>
+        ${(k.gelernt || []).map(g => `<div class="hinweis">${g.art === "schaltwort"
+          ? (g.aktiv ? `🔁 Schaltwort-Variante „${esc(g.alt)}“ → „${esc(g.ziel)}“` : `⚠ ${esc(g.grund)}`)
+          : g.aktiv ? `🔊 Klangvergleich: „${esc(g.alt)}“ → „${esc(g.ziel)}“` : `🔇 ${esc(g.grund)}`}</div>`).join("")}</div>
+      <div class="reihe" style="flex:none">${kFilter === "korrigiert" ? `<button class="btn klein" data-k="speichern">Speichern</button>` : ""}
+        <button class="btn klein subtil" data-k="${kFilter === "korrigiert" ? "ignorieren" : "offen"}">${kFilter === "korrigiert" ? "Ignorieren" : "Nicht mehr ignorieren"}</button>
+        <button class="btn klein subtil gefahr" data-k="loeschen" title="Löschen">✕</button></div></div>`).join("")
+    : `<div class="leer">${q ? "Nichts gefunden" : kFilter === "korrigiert" ? "Noch keine Regeln" : "Nichts ignoriert"}</div>`;
+  $("[data-ksammel=umschalten]").textContent = kFilter === "korrigiert" ? "Ignorieren" : "Nicht mehr ignorieren";
+  kSammel(liste);
+}
+function kSammel(liste) {
+  const n = kGewaehlt.size;
+  $("#k-anzahl-gewaehlt").textContent = n ? `${n} ausgewählt` : "Alle auswählen";
+  $("#k-alle").checked = n > 0 && n === liste.length; $("#k-alle").indeterminate = n > 0 && n < liste.length;
+  $$("[data-ksammel]").forEach(b => b.disabled = !n);
+}
+$$("#k-filter button").forEach(b => b.onclick = () => { kFilter = b.dataset.f; kGewaehlt.clear();
+  $$("#k-filter button").forEach(x => x.classList.toggle("an", x === b)); zeigeKorrekturliste(); });
+$("#k-suche").oninput = zeigeKorrekturliste;
+$("#k-liste").addEventListener("change", ev => { const id = ev.target.dataset.kw; if (!id) return;
+  ev.target.checked ? kGewaehlt.add(id) : kGewaehlt.delete(id); kSammel(korrekturen.filter(k => k.status === kFilter)); });
+$("#k-alle").onchange = ev => { kGewaehlt.clear(); if (ev.target.checked) $$("[data-kw]").forEach(c => kGewaehlt.add(c.dataset.kw)); zeigeKorrekturliste(); };
+$$("[data-ksammel]").forEach(b => b.onclick = async () => {
+  const ids = [...kGewaehlt]; if (!ids.length) return;
+  const aktion = b.dataset.ksammel === "loeschen" ? "loeschen" : kFilter === "korrigiert" ? "ignorieren" : "offen";
+  if (aktion === "loeschen" && !confirm(`${ids.length} Einträge löschen?`)) return;
+  try { const r = await post("korrekturen/mehrfach", { ids, aktion }); kGewaehlt.clear(); melden(`${r.anzahl} Einträge geändert`); ladeKorrekturliste(); }
+  catch (err) { melden("Fehler: " + err.message); }
+});
+$("#k-liste").addEventListener("click", async ev => {
+  const a = ev.target.dataset.k; if (!a) return;
+  const z = ev.target.closest("[data-kid]"), k = korrekturen.find(x => x.id === z.dataset.kid);
+  try {
+    if (a === "loeschen") { if (!confirm(`„${k.stt}“ löschen?`)) return; await api("korrekturen/" + k.id, { method: "DELETE" }); }
+    else {
+      const feld = z.querySelector(".k-aenderung");
+      const aenderung = feld ? (a === "speichern" ? await textGeprueft(feld.value.trim()) : feld.value.trim()) : k.aenderung;
+      await post("korrekturen", { id: k.id, stt: k.stt, aenderung,
+        status: a === "ignorieren" ? "ignoriert" : a === "offen" ? (aenderung ? "korrigiert" : "offen") : undefined });
+    }
+    melden({ loeschen: "Gelöscht", ignorieren: "Wird ignoriert", offen: "Nicht mehr ignoriert", speichern: "Gespeichert" }[a]); ladeKorrekturliste();
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+$("#k-neu").onclick = async () => {
+  const stt = prompt("Was liefert die Spracherkennung?"); if (!stt) return;
+  let aenderung = prompt("Was ist gemeint?") || "";
+  if (aenderung) aenderung = await textGeprueft(aenderung);
+  await post("korrekturen", { stt, aenderung }); melden("Regel angelegt"); ladeKorrekturliste();
+  const k = $('[data-karte="e-korrektur"]'); k.classList.remove("zu");
+};
+
+// ---------- Speicherung (Google Drive)
+let dPoll = null;
+async function ladeSpeicherung() {
+  if (!status.einstellungen) status = await api("status");
+  einstellungenZeigen(); systemZeigen();
+  const t = await api("training"); zeigeDrive(t.drive, t.drive_hochladen); statistikZeigen(t.statistik, "#s-statistik");
+}
+async function systemZeigen() {
+  try {
+    const d = await api("diagnose"); if (!d.verfuegbar) { $("#sys-info").textContent = "nicht verfügbar"; return; }
+    const voll = d.offen / d.limit;
+    $("#sys-info").innerHTML = `${d.offen} von ${d.limit} offen` + (voll > 0.5 ? ` <span class="badge b-schlecht">hoch</span>` : "");
+    $("#sys-inhalt").innerHTML = `<div class="zeile"><div class="mitte">Offene Dateien und Verbindungen</div><b>${d.offen} / ${d.limit}</b></div>` +
+      d.verbindungen.map(([t, n]) => `<div class="zeile"><div class="mitte hinweis">${esc(t)}</div><b>${n}</b></div>`).join("") +
+      d.ordner.map(([t, n]) => `<div class="zeile"><div class="mitte hinweis">Dateien in ${esc(t)}</div><b>${n}</b></div>`).join("");
+  } catch (e) { $("#sys-info").textContent = "Fehler: " + e.message; }
+}
+$("#sys-pruefen").onclick = systemZeigen;
+function statistikZeigen(s, ziel) {
+  $(ziel).innerHTML = `<div class="zeile"><div class="mitte">Aufnahmen gesamt</div><b>${s.gesamt}</b></div>
+    <div class="zeile"><div class="mitte">davon Trainingsaufnahmen</div><b>${s.aufgenommen || 0}</b></div>
+    <div class="zeile"><div class="mitte">Text manuell korrigiert / ausgeführt / ältere automatisch korrigiert</div><b>${s.bestaetigt} / ${s.eindeutig} / ${s.korrigiert}</b></div>
+    <div class="zeile"><div class="mitte">∅ Leer (trotzdem trainieren) – lernt: nichts erkennen</div><b>${s.kein_befehl || 0}</b></div>
+    <div class="zeile"><div class="mitte">✗ kein gültiger Befehl</div><b>${s.ungueltig || 0}</b></div>
+    <div class="zeile"><div class="mitte">⊘ ignoriert</div><b>${s.unbrauchbar || 0}</b>
+      ${s.unbrauchbar ? `<button class="btn klein subtil" data-zur-pruefung="unbrauchbar">anhören</button>` : ""}</div>
+    <div class="zeile"><div class="mitte">● ungeprüft
+      <div class="hinweis">Home Assistant hat sie nicht angenommen oder es kam kein Text an – noch nicht bearbeitet</div></div><b>${s.ohne_text}</b>
+      ${s.ohne_text ? `<button class="btn klein subtil" data-zur-pruefung="ohne_text">prüfen</button>` : ""}</div>
+    <div class="zeile"><div class="mitte">lokal / in Google Drive / noch hochzuladen</div><b>${s.lokal} / ${s.in_drive} / ${s.ausstehend}</b></div>`;
+}
+document.addEventListener("click", async ev => {
+  if (!ev.target.closest("[data-kb-uebernehmen]")) return;
+  if (!confirm("Alle unbrauchbaren Alltagsaufnahmen als „kein Befehl“ übernehmen? Trainingsaufnahmen bleiben unbrauchbar.")) return;
+  try { const r = await post("kein_befehl/uebernehmen", {}); melden(`${r.anzahl} Aufnahmen als „kein Befehl“ übernommen`);
+        ladeTraining && ladeTraining(); ladeSpeicherung && ladeSpeicherung(); }
+  catch (err) { melden("Fehler: " + err.message); }
+});
+function zeigeDrive(d, auto) {
+  if (document.activeElement !== $("#d-client")) $("#d-client").value = d.client_id || "";
+  $("#d-secret").placeholder = d.hat_secret ? "gespeichert – nur zum Ändern ausfüllen" : "";
+  if (document.activeElement !== $("#d-ordner")) $("#d-ordner").value = d.ordner || "";
+  if (auto !== undefined) $("#d-auto").checked = auto;
+  $("#d-info").textContent = d.verbunden ? "verbunden · " + (d.ordner || "") : "nicht verbunden";
+  let html = d.verbunden ? `<span class="badge b-gut">● verbunden</span> <span class="hinweis">Ordner „${esc(d.ordner)}“</span>`
+                         : `<span class="badge b-grau">nicht verbunden</span>`;
+  if (d.anmeldung && d.anmeldung.laeuft)
+    html = `<div class="banner" style="margin:0">Öffne <a href="${esc(d.anmeldung.verification_url)}" target="_blank" rel="noopener">${esc(d.anmeldung.verification_url)}</a>
+      und gib diesen Code ein:<div style="font-size:24px;font-weight:700;letter-spacing:2px;margin:6px 0;color:var(--text)">${esc(d.anmeldung.user_code)}</div>Wartet auf deine Bestätigung …</div>`;
+  if (d.fehler) html += `<div style="color:var(--schlecht);margin-top:6px">${esc(d.fehler)}</div>`;
+  $("#d-status").innerHTML = html;
+  clearInterval(dPoll);
+  if (d.anmeldung && d.anmeldung.laeuft)
+    dPoll = setInterval(async () => { const t = await api("training"); zeigeDrive(t.drive); if (t.drive.verbunden) ladeSpeicherung(); }, 3000);
+}
+const driveSpeichern = () => post("drive/einstellungen", { client_id: $("#d-client").value.trim(), client_secret: $("#d-secret").value.trim(), ordner: $("#d-ordner").value.trim() });
+$("#d-speichern").onclick = async () => { zeigeDrive(await driveSpeichern()); $("#d-secret").value = ""; melden("Gespeichert"); };
+$("#d-verbinden").onclick = async () => {
+  try { await driveSpeichern(); $("#d-secret").value = ""; zeigeDrive(await post("drive/verbinden")); } catch (err) { melden("Fehler: " + err.message); }
+};
+$("#d-trennen").onclick = async () => { if (confirm("Google Drive trennen?")) zeigeDrive(await post("drive/trennen")); };
+$("#d-jetzt").onclick = async () => {
+  $("#d-jetzt").disabled = true;
+  try { const r = await post("drive/jetzt"); melden(r.fehler ? "Fehler: " + r.fehler : `${r.hochgeladen} Aufnahmen hochgeladen`); }
+  finally { $("#d-jetzt").disabled = false; ladeSpeicherung(); }
+};
+$("#d-auto").onchange = ev => post("drive/einstellungen", { client_id: $("#d-client").value.trim(), ordner: $("#d-ordner").value.trim(),
+  drive_hochladen: ev.target.checked }).then(() => gespeichert(ev.target));
+
+// ---------- Geräte und Namen (Haushaltsprofil)
+let profilDaten = null;
+const ART = { licht: "Licht", schalten: "Schalter", cover: "Rollladen und Markise" };
+async function ladeGeraete() {
+  const [p, w, i] = await Promise.all([api("profil"), api("steuerwoerter"), api("intents")]);
+  zeigeProfil(p); zeigeSteuerwoerter(w); zeigeIntents(i); ladeBegriffe();
+}
+async function profilSpeichern(teil, el) {
+  try { zeigeProfil(await post("profil", teil)); gespeichert(el); } catch (err) { melden("Fehler: " + err.message); }
+}
+const sfOffen = new Set();
+function satzformenHtml(d, g) {
+  const listen = (d.satzformen || []).filter(f => f.gruppe === g.id); if (!listen.length) return "";
+  const eigen = listen.some(f => f.eigen);
+  return `<details class="satzformen" data-sfg="${g.id}" ${sfOffen.has(g.id) ? "open" : ""} style="margin:-4px 0 10px">
+    <summary class="hinweis" style="cursor:pointer">Sätze anpassen${eigen ? ` <span class="badge b-marke">eigene</span>` : ""}</summary>
+    <div class="hinweis" style="margin:6px 0">Ein Satz pro Zeile – so, wie ihr es wirklich sagt.${listen.some(f => f.platzhalter.length) ? " Platzhalter werden beim Training mit echten Namen/Werten gefüllt." : ""}</div>
+    ${listen.map(f => `<div class="feld" style="margin-bottom:8px"><label class="feldname">${esc(f.titel)}${f.platzhalter.length ? ` <span class="hinweis" style="font-weight:400">· Platzhalter ${f.platzhalter.map(esc).join(" ")}</span>` : ""}${f.eigen ? ` <span class="badge b-marke">eigene</span>` : ""}</label>
+      <textarea data-sf="${f.schluessel}" rows="${Math.min(10, Math.max(3, f.formen.length))}" style="width:100%;font:inherit">${esc(f.formen.join("\n"))}</textarea>
+      <div class="reihe" style="margin-top:4px"><button class="btn klein" data-sf-speichern="${f.schluessel}">Speichern</button>
+        ${f.eigen ? `<button class="btn subtil klein" data-sf-standard="${f.schluessel}">Standard wiederherstellen</button>` : ""}</div></div>`).join("")}
+  </details>`;
+}
+function zeigeProfil(d) {
+  profilDaten = d; const p = d.profil;
+  const gAus = new Set(p.geraete_aus), nAus = new Set(p.namen_aus.map(n => n.toLowerCase()));
+  let art = "";
+  $("#g-geraete").innerHTML = d.geraete.map(g => {
+    const kopf = g.art !== art ? `<div class="art">${esc(ART[art = g.art] || g.art)}</div>` : "";
+    const an = !gAus.has(g.entity_id);
+    return kopf + `<div class="geraet" style="${an ? "" : "opacity:.55"}"><label class="reihe" style="cursor:pointer">
+        <input type="checkbox" data-geraet="${esc(g.entity_id)}" ${an ? "checked" : ""}>
+        <b>${esc(g.namen[0] || g.entity_id)}</b> <span class="eid">${esc(g.entity_id)}</span></label>
+      ${an ? `<div class="namen">${g.namen.map(n => `<button class="chip ${nAus.has(n.toLowerCase()) ? "aus" : ""}" data-name="${esc(n)}">${
+        nAus.has(n.toLowerCase()) ? "" : "✓ "}${esc(n)}</button>`).join("")}</div>` : ""}</div>`;
+  }).join("") || `<div class="leer">Keine Geräte gefunden</div>`;
+  $("#g-info").textContent = `${d.geraete.length - gAus.size} von ${d.geraete.length} Geräten`;
+  $("#pr-gruppen").innerHTML = d.gruppen.map(g => `<div class="zeile"><div class="mitte">
+      <div class="titel">${esc(g.titel)} <span class="badge b-grau">${g.anzahl} Sätze</span></div>
+      <div class="hinweis">${g.beispiele.length ? g.beispiele.slice(0, 3).map(b => "„" + esc(b) + "“").join(", ") : esc(g.beschreibung)}</div>
+      <div class="hinweis" style="font-size:11.5px">${esc(g.quelle)}</div></div>
+    <label class="schalter"><input type="checkbox" data-gruppe="${g.id}" ${p.gruppen[g.id] ? "checked" : ""}><span></span></label></div>
+    ${satzformenHtml(d, g)}`).join("");
+  $("#pg-info").textContent = `${d.gruppen.filter(g => p.gruppen[g.id]).length} von ${d.gruppen.length} aktiv`;
+  const NAMEN = { playlisten: "Playlisten", radiosender: "Radiosender", kuenstler: "Künstler" };
+  $("#m-listen").innerHTML = Object.entries(NAMEN).map(([k, t]) => `<div class="feldname" style="margin-top:8px">${t}
+      <span class="hinweis" style="font-weight:400">· ${p[k].length}</span></div>
+    <div class="chips">${p[k].map(n => `<span class="chip">${esc(n)} <span class="x" data-weg="${k}" data-wert="${esc(n)}" title="Entfernen">×</span></span>`).join("")
+      || `<span class="hinweis">Noch keine – über „+ Name“ ergänzen</span>`}</div>`).join("");
+  if (document.activeElement !== $("#pr-pro-name")) $("#pr-pro-name").value = p.pro_name;
+  $("#an-liste").innerHTML = p.ankuendigungen.map(n => `<span class="chip">${esc(n)} <span class="x" data-weg="ankuendigungen" data-wert="${esc(n)}" title="Entfernen">×</span></span>`).join("")
+    || `<span class="hinweis">Keine Texte</span>`;
+  $("#an-info").textContent = `${p.ankuendigungen.length} Texte`;
+  const quelle = (q) => `<div class="zeile"><div class="mitte"><div class="titel">${esc(q.name.replace(/^Automation |^Eigene Sätze /, ""))}</div>
+      <div class="hinweis">${q.vorlagen} Satzvorlage${q.vorlagen === 1 ? "" : "n"}${q.standard ? "" : " · von einer Befehlsgruppe abgedeckt"}</div></div>
+    <label class="schalter"><input type="checkbox" data-quelle="${esc(q.name)}" ${q.an ? "checked" : ""}><span></span></label></div>`;
+  const auto = d.quellen.filter(q => !q.name.startsWith("Eigene Sätze")), eigene = d.quellen.filter(q => q.name.startsWith("Eigene Sätze"));
+  $("#qa-liste").innerHTML = auto.map(quelle).join("") || `<div class="leer">Keine Automationen mit Satz-Auslöser</div>`;
+  $("#qe-liste").innerHTML = eigene.map(quelle).join("") || `<div class="leer">Keine Custom Sentences gefunden</div>`;
+  $("#qa-info").textContent = `${auto.filter(q => q.an).length} von ${auto.length} werden ausgeschrieben`;
+  $("#qe-info").textContent = eigene.length ? eigene.map(q => q.name.replace("Eigene Sätze ", "")).join(", ") : "keine";
+}
+$("#g-geraete").addEventListener("change", ev => {
+  const g = ev.target.dataset.geraet; if (!g) return;
+  const aus = new Set(profilDaten.profil.geraete_aus); ev.target.checked ? aus.delete(g) : aus.add(g);
+  profilSpeichern({ geraete_aus: [...aus] }, ev.target);
+});
+$("#g-geraete").addEventListener("click", ev => {
+  const c = ev.target.closest("[data-name]"); if (!c) return;
+  const n = c.dataset.name, aus = profilDaten.profil.namen_aus.filter(x => x.toLowerCase() !== n.toLowerCase());
+  if (!c.classList.contains("aus")) aus.push(n);
+  profilSpeichern({ namen_aus: aus });
+});
+$("#pr-gruppen").addEventListener("toggle", ev => {
+  const g = ev.target.dataset?.sfg; if (g) ev.target.open ? sfOffen.add(g) : sfOffen.delete(g);
+}, true);
+$("#pr-gruppen").addEventListener("click", ev => {
+  const sp = ev.target.closest("[data-sf-speichern]"), st = ev.target.closest("[data-sf-standard]");
+  if (sp) {
+    const k = sp.dataset.sfSpeichern, zeilen = $(`#pr-gruppen [data-sf="${k}"]`).value.split("\n").map(z => z.trim()).filter(Boolean);
+    const info = profilDaten.satzformen.find(f => f.schluessel === k);
+    const fehlt = info.platzhalter.filter(ph => !zeilen.some(z => z.includes(ph)));
+    if (!zeilen.length) { melden("Mindestens ein Satz – oder „Standard wiederherstellen“"); return; }
+    if (fehlt.length && !confirm(`Kein Satz enthält ${fehlt.join(" ")} – dann werden dafür keine Namen/Werte eingesetzt. Trotzdem speichern?`)) return;
+    profilSpeichern({ satzformen: { [k]: zeilen } }, sp);
+  } else if (st) {
+    profilSpeichern({ satzformen: { [st.dataset.sfStandard]: [] } }, st);
+  }
+});
+$("#pr-gruppen").addEventListener("change", ev => { const g = ev.target.dataset.gruppe; if (g) profilSpeichern({ gruppen: { [g]: ev.target.checked } }, ev.target); });
+document.addEventListener("change", ev => { const q = ev.target.dataset.quelle; if (q) profilSpeichern({ quellen: { [q]: ev.target.checked } }, ev.target); });
+document.addEventListener("click", ev => {
+  const x = ev.target.closest("[data-weg]"); if (!x) return;
+  const k = x.dataset.weg; profilSpeichern({ [k]: profilDaten.profil[k].filter(n => n !== x.dataset.wert) });
+});
+$("#pr-pro-name").onchange = ev => profilSpeichern({ pro_name: Number(ev.target.value) || 4 }, ev.target);
+$("#m-plus").onclick = () => { $("#m-neu").hidden = !$("#m-neu").hidden; $('[data-karte="g-medien"]').classList.remove("zu"); if (!$("#m-neu").hidden) $("#m-name").focus(); };
+async function medienHinzu() {
+  const k = $("#m-art").value, n = $("#m-name").value.trim(); if (!n) return;
+  await profilSpeichern({ [k]: [...profilDaten.profil[k], n] }); $("#m-name").value = ""; $("#m-name").focus();
+}
+$("#m-ok").onclick = medienHinzu;
+$("#m-name").onkeydown = ev => { if (ev.key === "Enter") medienHinzu(); };
+$("#an-plus").onclick = () => {
+  const t = prompt("Ankündigungstext (ohne „Ankündigung“ davor):"); if (!t) return;
+  $('[data-karte="g-ankuendigung"]').classList.remove("zu");
+  profilSpeichern({ ankuendigungen: [...profilDaten.profil.ankuendigungen, t.trim()] });
+};
+$("#g-laden").onclick = async () => {
+  $("#g-laden").disabled = true;
+  try { const r = await post("begriffe/aktualisieren"); melden(r.fehler ? "Fehler: " + r.fehler : "Neu geladen"); zeigeProfil(await api("profil")); ladeBegriffe(); }
+  finally { $("#g-laden").disabled = false; }
+};
+function zeigeSteuerwoerter(liste) {
+  let gruppe = "";
+  $("#w-liste").innerHTML = liste.map(w => (w.gruppe !== gruppe ? `<div class="art">${esc(gruppe = w.gruppe)}</div>` : "") +
+    `<div class="zeile"><div class="mitte"><div class="titel">${esc(w.wort)}</div><div class="hinweis">z. B. „${esc(w.beispiel)}“</div></div>
+      <label class="schalter"><input type="checkbox" data-wort="${esc(w.wort)}" ${w.an ? "checked" : ""}><span></span></label></div>`).join("");
+  wortInfo();
+}
+function wortInfo() {
+  const alle = $$("[data-wort]"), aus = alle.filter(c => !c.checked).map(c => c.dataset.wort);
+  $("#w-info").textContent = `${alle.length - aus.length} von ${alle.length} aktiv` + (aus.length ? ` · aus: ${aus.join(", ")}` : "");
+}
+$("#w-liste").addEventListener("change", ev => {
+  if (!ev.target.dataset.wort) return; wortInfo();
+  speichern("steuerwoerter_aus", $$("[data-wort]").filter(c => !c.checked).map(c => c.dataset.wort), ev.target);
+});
+function zeigeIntents(i) {
+  if (!i) return;
+  if (i.modus) { $("#i-modus").value = i.modus; $("#i-url").value = i.url || ""; $("#i-sprache").value = i.sprache || "de"; }
+  $("#i-url-feld").hidden = $("#i-modus").value !== "github";
+  $("#i-kurz").textContent = i.geladen ? (i.version || "geladen") : "nicht geladen – Sätze ungeprüft";
+  $("#i-status").innerHTML = (i.geladen ? `Geladen: <b>${esc(i.version || "")}</b>, Sprache ${esc(i.sprache || "")}, ${i.muster} Satzmuster, am ${esc(i.geladen_am || "")}.
+    Wird wöchentlich und nach Home-Assistant-Updates erneuert.` : "Noch nicht geladen.")
+    + (i.fehler ? `<br><span style="color:var(--warn)">Letzter Versuch fehlgeschlagen: ${esc(i.fehler)}</span>` : "");
+}
+$("#i-modus").onchange = () => $("#i-url-feld").hidden = $("#i-modus").value !== "github";
+$("#i-laden").onclick = async () => {
+  $("#i-laden").disabled = true; $("#i-laden").textContent = "Lade …";
+  try { zeigeIntents(await post("intents", { intents_modus: $("#i-modus").value, intents_url: $("#i-url").value.trim(), intents_sprache: $("#i-sprache").value.trim() })); }
+  catch (err) { melden("Fehler: " + err.message); }
+  finally { $("#i-laden").disabled = false; $("#i-laden").textContent = "Jetzt laden"; }
+};
+// Begriffe
+let begriffsDaten = null;
+function markieren(text, q) {
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+}
+function suchen() {
+  const q = $("#suche").value.trim(), ziel = $("#suchergebnis");
+  $("#begriffe").hidden = !!q;
+  if (!q || !begriffsDaten) { ziel.innerHTML = ""; return; }
+  const nq = norm(q), treffer = [];
+  for (const [gruppe, liste] of Object.entries(begriffsDaten.gruppen || {}))
+    for (const x of liste) if (norm(x).includes(nq))
+      treffer.push({ text: x, gruppe, quellen: (begriffsDaten.herkunft || {})[gruppe === "Aktionswörter" ? "Aktion:" + x : x] || [] });
+  for (const k of begriffsDaten.saetze || [])
+    if (norm(k.stt).includes(nq) || norm(k.aenderung).includes(nq)) treffer.push({ text: `${k.stt} → ${k.aenderung}`, gruppe: "Korrekturliste", quellen: [] });
+  ziel.innerHTML = treffer.length ? `<div class="hinweis">${treffer.length} Treffer</div>` + treffer.slice(0, 200).map(t => `<div class="zeile" style="display:block">
+      <b>${markieren(t.text, q)}</b> <span class="badge b-grau">${esc(t.gruppe)}</span>
+      ${t.quellen.map(x => `<div class="hinweis">↳ ${esc(x)}</div>`).join("")}</div>`).join("") : `<div class="leer">„${esc(q)}“ kommt in keinem Begriff vor</div>`;
+}
+$("#suche").oninput = suchen;
+$("#begriffe").addEventListener("click", ev => {
+  const chip = ev.target.closest(".chip"); if (!chip) return;
+  const box = chip.closest("[data-gruppe]"), info = box.querySelector(".b-herkunft");
+  const gruppe = box.dataset.gruppe, wort = chip.dataset.begriff, schon = chip.classList.contains("an");
+  box.querySelectorAll(".chip.an").forEach(c => c.classList.remove("an"));
+  if (schon) { info.hidden = true; return; }
+  chip.classList.add("an");
+  const h = (begriffsDaten.herkunft || {})[gruppe === "Aktionswörter" ? "Aktion:" + wort : wort] || [];
+  info.innerHTML = `<b>„${esc(wort)}“</b> ${gruppe === "Aktionswörter" ? "gilt als Schaltwort wegen:" : "kommt vor in:"}` +
+    (h.length ? h.map(q => `<div>↳ ${esc(q)}</div>`).join("") : `<div>keine Herkunft bekannt</div>`);
+  info.hidden = false;
+});
+async function ladeBegriffe() {
+  const [b, s] = await Promise.all([api("begriffe"), api("status")]);
+  const st = s.statistik || {};
+  $("#begriffe-stand").textContent = s.begriffe_fehler ? "Fehler: " + s.begriffe_fehler
+    : s.begriffe_stand ? `Stand ${s.begriffe_stand} · ${st.freigegeben ?? "?"} von ${st.entitaeten_gesamt ?? "?"} Entitäten freigegeben` : "wird geladen …";
+  begriffsDaten = b;
+  $("#begriffe").innerHTML = Object.entries(b.gruppen || {}).map(([quelle, liste]) => `<div data-gruppe="${esc(quelle)}" style="margin-top:10px">
+      <div class="feldname">${esc(quelle)} <span class="hinweis" style="font-weight:400">· ${liste.length}</span></div>
+      <div class="chips">${liste.map(x => `<button class="chip" data-begriff="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+      <div class="hinweis b-herkunft vergleich" hidden></div></div>`).join("") || `<div class="leer">Noch keine Begriffe geladen</div>`;
+  suchen();
+}
+$("#begriffe-neu").onclick = async () => {
+  $("#begriffe-neu").disabled = true;
+  try { const r = await post("begriffe/aktualisieren"); melden(r.fehler ? "Fehler: " + r.fehler : "Neu geladen"); }
+  finally { $("#begriffe-neu").disabled = false; ladeBegriffe(); }
+};
+
+// ---------- Einstellungen → Training
+let personen = [], satelliten = [];
+async function ladeEinstTraining() {
+  const [st, a] = await Promise.all([api("status"), api("aufnahme")]);
+  status = st; const e = st.einstellungen;
+  $("#mischen").checked = e.mischen !== false;
+  personen = e.personen || []; zeigePersonen();
+  sitzungsEinstellungen(a);
+}
+function sitzungsEinstellungen(a) {
+  const e = a.einstellungen;
+  if (document.activeElement !== $("#a-pause-s")) $("#a-pause-s").value = e.pause_s;
+  if (document.activeElement !== $("#a-schwelle-db")) $("#a-schwelle-db").value = e.schwelle_db;
+  $("#a-pause-wert").textContent = Number(e.pause_s).toFixed(1).replace(".", ",") + " s";
+  $("#a-schwelle-wert").textContent = Math.round(e.schwelle_db) + " dB";
+  if (document.activeElement !== $("#a-block")) $("#a-block").value = e.block_anzahl ?? 20;
+  if (document.activeElement !== $("#a-block-min")) $("#a-block-min").value = e.block_pause_min ?? 5;
+  $("#a-diag").disabled = a.diagnose === "laeuft";
+  $("#a-diag").textContent = a.diagnose === "laeuft" ? `läuft … ${a.diagnose_rest} s` : "Diagnose starten";
+  $("#a-diag-zip").hidden = a.diagnose !== "fertig";
+}
+async function sitzungStellen(daten, el) {
+  try { const a = await post("aufnahme/aktion", { aktion: "einstellen", ...daten }); sitzungsEinstellungen(a); gespeichert(el); }
+  catch (err) { melden("Fehler: " + err.message); }
+}
+$("#a-pause-s").oninput = ev => $("#a-pause-wert").textContent = Number(ev.target.value).toFixed(1).replace(".", ",") + " s";
+$("#a-pause-s").onchange = ev => sitzungStellen({ pause_s: Number(ev.target.value) }, ev.target);
+$("#a-schwelle-db").oninput = ev => $("#a-schwelle-wert").textContent = ev.target.value + " dB";
+$("#a-schwelle-db").onchange = ev => sitzungStellen({ schwelle_db: Number(ev.target.value) }, ev.target);
+$("#a-block").onchange = ev => sitzungStellen({ block_anzahl: Number(ev.target.value) }, ev.target);
+$("#a-block-min").onchange = ev => sitzungStellen({ block_pause_min: Number(ev.target.value) }, ev.target);
+$("#a-diag").onclick = async () => {
+  try { sitzungsEinstellungen(await post("aufnahme/diagnose")); melden("Diagnose läuft – jetzt ein paar Sätze sprechen");
+    const t = setInterval(async () => { const a = await api("aufnahme"); sitzungsEinstellungen(a); if (a.diagnose !== "laeuft") clearInterval(t); }, 1000); }
+  catch (err) { melden("Fehler: " + err.message); }
+};
+function zeigePersonen() {
+  $("#p-liste").innerHTML = personen.map((p, i) => `<div class="zeile" data-p="${i}">
+      <input type="text" class="p-name" value="${esc(p.name)}" style="flex:1;min-width:100px" aria-label="Name">
+      <div class="reihe" style="flex:none"><input type="number" class="p-anteil" min="0" max="100" value="${p.anteil}" style="width:64px" aria-label="Anteil"> %
+        <label class="reihe hinweis" style="gap:4px"><input type="checkbox" class="p-kind" ${p.kind ? "checked" : ""}> Kind</label>
+        ${personen.length > 1 ? `<button class="btn klein subtil gefahr" data-p-weg="${i}" title="Entfernen">✕</button>` : ""}</div></div>`).join("");
+}
+function personenAusFormular() {
+  $$("[data-p]").forEach(z => { const p = personen[Number(z.dataset.p)];
+    p.name = z.querySelector(".p-name").value.trim(); p.anteil = Number(z.querySelector(".p-anteil").value) || 0; p.kind = z.querySelector(".p-kind").checked; });
+}
+$("#p-neu").onclick = () => { personenAusFormular(); personen.push({ id: "", name: "Person " + (personen.length + 1), anteil: 0, kind: false });
+  zeigePersonen(); $('[data-karte="et-personen"]').classList.remove("zu"); };
+$("#p-liste").addEventListener("click", ev => { const i = ev.target.dataset.pWeg; if (i === undefined) return; personenAusFormular(); personen.splice(Number(i), 1); zeigePersonen(); });
+$("#p-speichern").onclick = async () => {
+  personenAusFormular();
+  if (personen.some(p => !p.name)) { melden("Jede Person braucht einen Namen"); return; }
+  const e = await post("einstellungen", { personen }); personen = e.personen; zeigePersonen(); melden("Personen gespeichert");
+};
+
+// ============================================================ Befehle (Verlauf + Fehlerliste)
+let verlauf = [], bFilter = lsLesen("bfilter2", "alle"), bEcho = "", offenId = null, bStand = "";
+const entwuerfe = {}, bGewaehlt = new Set(), regelAn = {};
+// Ausführungsstatus (automatisch) und Bearbeitungsstatus (durch dich) – kommen fertig vom Add-on
+const AUSF_STIL = { ausgefuehrt: "b-gut", ausgefuehrt_regel: "b-gut", nicht_verstanden: "b-schlecht",
+  nicht_verstanden_regel: "b-schlecht", kein_text: "b-grau", stt_fehler: "b-schlecht", ausstehend: "b-grau" };
+const BEARB_STIL = { zu_pruefen: "b-warn", korrigiert: "b-marke", leer: "b-grau", ungueltig: "b-grau", ignoriert: "b-grau" };
+const AUSF_NAME = { ausgefuehrt: "✓ ausgeführt", ausgefuehrt_regel: "✓ ausgeführt (mit Regel)", nicht_verstanden: "✗ nicht verstanden",
+  nicht_verstanden_regel: "✗ nicht verstanden (mit Regel)", kein_text: "∅ kein Text", stt_fehler: "✗ STT-Fehler", ausstehend: "… ausstehend" };
+const BEARB_NAME = { zu_pruefen: "● zu prüfen", korrigiert: "✎ Text manuell korrigiert", leer: "∅ Leer (trotzdem trainieren)",
+  ungueltig: "✗ kein gültiger Befehl", ignoriert: "⊘ ignoriert" };
+const ausfKey = e => (e._ausf || {}).key || "ausstehend";
+const bearbKey = e => (e._bearb || {}).key || "";
+const ausfBadge = e => `<span class="badge ${AUSF_STIL[ausfKey(e)]}">${esc(AUSF_NAME[ausfKey(e)])}</span>`;
+const bearbBadge = e => bearbKey(e) ? `<span class="badge ${BEARB_STIL[bearbKey(e)]}">${esc(BEARB_NAME[bearbKey(e)])}${e._bearb.regel ? " · + Regel" : ""}</span>` : "";
+const zuPruefen = liste => liste.filter(e => bearbKey(e) === "zu_pruefen");
+function offenZaehlen() {
+  const n = zuPruefen(verlauf).length;
+  $("#zahl-offen").innerHTML = n ? `<span class="zahl">${n}</span>` : "";
+}
+async function ladeBefehle() {
+  [verlauf, korrekturen] = await Promise.all([api("verlauf"), api("korrekturen")]);
+  bStand = JSON.stringify([verlauf.length && verlauf[0].zeit, zuPruefen(verlauf).length]);
+  $("#b-neu").hidden = true; offenZaehlen(); zeigeBefehle();
+}
+// Kennzahlen: Anteil ausgeführt (von allem, was an Home Assistant ging) und davon mit Regel
+function kennzahlen(liste) {
+  const z = {}; liste.forEach(e => { const k = ausfKey(e); z[k] = (z[k] || 0) + 1; });
+  const ok = (z.ausgefuehrt || 0) + (z.ausgefuehrt_regel || 0), nv = (z.nicht_verstanden || 0) + (z.nicht_verstanden_regel || 0);
+  return { z, quote: ok + nv ? Math.round(100 * ok / (ok + nv)) : null, regel: ok ? Math.round(100 * (z.ausgefuehrt_regel || 0) / ok) : 0, ok };
+}
+function zeigeBefehle() {
+  const kz = kennzahlen(verlauf), zb = {};
+  verlauf.forEach(e => { const k = bearbKey(e); if (k) zb[k] = (zb[k] || 0) + 1; });
+  $("#b-info").innerHTML = `letzte ${verlauf.length}` + (kz.quote !== null ? ` · ausgeführt <b style="color:var(--text)">${kz.quote} %</b>`
+    + (kz.ok ? ` · davon mit Regel ${kz.regel} %` : "") : "");
+  const echos = [...new Set(verlauf.map(e => e.echo_name).filter(Boolean))];
+  const f = (id, label, n) => n || id === "alle" || id === "b:zu_pruefen" || bFilter === id ? `<button class="fchip ${bFilter === id ? "an" : ""}" data-bf="${id}">${esc(label)} ${n || 0}</button>` : "";
+  $("#b-filter").innerHTML = f("alle", "Alle", verlauf.length) + f("b:zu_pruefen", "● zu prüfen", zb.zu_pruefen) +
+    `<span class="hinweis" style="margin-left:8px">Ausführung:</span>` +
+    Object.keys(AUSF_NAME).map(k => f("a:" + k, AUSF_NAME[k], kz.z[k])).join("") +
+    `<span class="hinweis" style="margin-left:8px">Bearbeitet:</span>` +
+    Object.keys(BEARB_NAME).filter(k => k !== "zu_pruefen").map(k => f("b:" + k, BEARB_NAME[k], zb[k])).join("") +
+    (echos.length > 1 ? `<select id="b-echo" style="width:auto;min-height:28px;padding:2px 8px;font-size:12.5px"><option value="">Echo: alle</option>${
+      echos.map(x => `<option ${x === bEcho ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>` : "");
+  const q = norm($("#b-suche").value);
+  const aktiv = document.activeElement, fokus = aktiv && aktiv.matches && aktiv.matches("#b-liste input[type=text]")
+    ? [aktiv.closest("[data-bid]").dataset.bid, aktiv.selectionStart, aktiv.selectionEnd] : null;
+  const passt = e => bFilter === "alle" || (bFilter.startsWith("a:") ? ausfKey(e) === bFilter.slice(2) : bearbKey(e) === bFilter.slice(2));
+  const liste = verlauf.map((e, i) => [e, i]).filter(([e]) => passt(e) && (!bEcho || e.echo_name === bEcho) &&
+    (!q || norm(e.original).includes(q) || norm(e.text).includes(q) || norm(e.beschriftung).includes(q)));
+  const sicht = new Set(liste.map(([e]) => e.id));
+  [...bGewaehlt].forEach(id => { if (!sicht.has(id)) bGewaehlt.delete(id); });
+  $("#b-sammel").hidden = !liste.length; bSammel(sicht.size);
+  $("#b-liste").innerHTML = liste.map(([e, i]) => befehlZeile(e, i)).join("") ||
+    `<div class="leer">${bFilter === "b:zu_pruefen" ? "Nichts zu prüfen 🎉" : "Keine Befehle"}</div>`;
+  $("#b-erklaerung").innerHTML = "Jeder Befehl hat zwei Angaben: den <b>Ausführungsstatus</b> – was am Ende herauskam (automatisch, ändert sich nie) – " +
+    "und den <b>Bearbeitungsstatus</b> – was du danach damit gemacht hast. Was Home Assistant nicht annehmen konnte, steht auf „● zu prüfen“. " +
+    "Aufklappen zeigt die Prozessschritte und die Bearbeitung.";
+  $$("#b-liste [data-bid]").forEach(z => { const id = z.dataset.bid; const feld = z.querySelector(".p-text");
+    if (feld && id in entwuerfe) feld.value = entwuerfe[id];
+    if (fokus && fokus[0] === id && feld) { feld.focus(); feld.setSelectionRange(fokus[1], fokus[2]); } });
+}
+const regelFuer = e => korrekturen.find(k => k.status === "korrigiert" && k.aenderung && norm(k.stt) === norm(e.original));
+const leerText = e => !e.original || e.original === "(kein Text erkannt)";
+function befehlZeile(e, i) {
+  const id = "v" + i, offen = offenId === id, b = e._bearb || {}, a = e._ausf || {};
+  const titel = leerText(e) ? "(kein Text)" : e.text || e.original;
+  const gehoert = !leerText(e) && norm(e.original) !== norm(titel) ? `<div class="hinweis">gehört: „${esc(e.original)}“</div>` : "";
+  const mitRegel = ["ausgefuehrt_regel", "nicht_verstanden_regel"].includes(a.key);
+  const vorschlag = b.key === "korrigiert" ? b.text : (e.gesprochen || (leerText(e) ? "" : e.original));
+  const verlaufListe = (e.bearb_verlauf || []).map(h => `${esc(h.zeit.slice(5, 16).replace("-", "."))} ${esc(h.aktion === "zuruecksetzen" ? "↺ zurückgesetzt" : BEARB_NAME[h.aktion] || h.aktion)}${h.text ? ` „${esc(h.text)}“` : ""}${h.regel ? " + Regel" : ""}`);
+  return `<div class="befehl ${offen ? "offen" : ""}" data-bid="${id}" data-v="${i}">
+    <div class="befehl-kopf"><input type="checkbox" data-bw="${esc(e.id)}" ${bGewaehlt.has(e.id) ? "checked" : ""}>
+      <div class="zeit">${esc(e.zeit)}<br>${esc(e.echo_name || "")}${e.raum ? " · " + esc(e.raum) : ""}</div>
+      <div><div class="text">${esc(titel)}</div>${gehoert}${b.key === "korrigiert" ? `<div class="hinweis">richtig: „${esc(b.text)}“</div>` : ""}</div>
+      <div>${ausfBadge(e)}</div>
+      <div>${bearbBadge(e)}</div></div>
+    ${offen ? `<div class="pruef">
+      <div>
+        <div class="schritte">${(e._schritte || []).map(([n, erg, d]) => `<span>${esc(n)}: <b>${esc(erg)}</b>${d && n !== "Aufbereitung" ? ` – „${esc(d)}“` : ""}</span>`).join("")}</div>
+        ${mitRegel ? `<div class="zusatz"><div>gehört: „${esc(e.original)}“ · nach Regel: „${esc(e.gesprochen || e.text)}“ ·
+          <a href="#" data-regel-ansehen="${esc(e.original)}">Regel ansehen</a></div></div>` : ""}
+        ${audioKnoepfe(e.audio, e.audio2)}
+        <div class="zusatz">
+          ${a.grund ? `<div>Home Assistant: ${esc(a.grund)}${e.ha_antwort ? ` · Antwort „${esc(e.ha_antwort)}“` : ""}</div>` : ""}
+          ${e.erklaerung && e.erklaerung.length ? erklaerungHtml(e.erklaerung) : ""}
+          <div>${[e.anbieter, e.modell, e.dauer ? e.dauer + " s" : "", e.aufbereitet].filter(Boolean).map(esc).join(" · ")}</div></div>
+        ${verlaufListe.length ? `<div class="bverlauf">Bearbeitung: ${verlaufListe.join(" → ")}</div>` : ""}
+      </div>
+      <div class="knoepfe">
+        <div class="feld" style="margin:0"><label class="feldname">Richtiger Text</label>
+          <input type="text" class="p-text" value="${esc(vorschlag)}" placeholder="was wurde gesagt?"></div>
+        <label class="reihe hinweis" style="gap:6px;cursor:pointer"><input type="checkbox" data-regel-an ${regelAn[id] ? "checked" : ""} ${leerText(e) ? "disabled" : ""}>
+          zusätzlich als Regel anlegen</label>
+        <button class="btn primaer" data-b="korrigiert">✎ Text korrigieren</button>
+        <button class="btn" data-b="leer">∅ Leer (trotzdem trainieren)</button>
+        <button class="btn" data-b="ungueltig">✗ kein gültiger Befehl</button>
+        <button class="btn" data-b="ignoriert">⊘ ignorieren</button>
+        ${b.key && b.key !== "zu_pruefen" ? `<button class="btn subtil" data-b="zuruecksetzen">↺ zurücksetzen</button>` : ""}
+        <span class="hinweis">Text korrigieren = sinnvoller Befehl, falsch erkannt (mit Regel: gilt künftig für genau diesen erkannten Satz) ·
+          Leer = Geräusch, Fernseher, nur „Alexa“ – trotzdem fürs Training · kein gültiger Befehl = richtig gehört, aber so gibt es ihn in Home Assistant nicht ·
+          ignorieren = Schrott, nicht fürs Training</span></div>
+    </div>` : ""}</div>`;
+}
+function bSammel(sichtbar) {
+  const n = bGewaehlt.size;
+  $("#b-anzahl-gewaehlt").textContent = n ? `${n} ausgewählt` : "Alle auswählen";
+  $("#b-alle").checked = n > 0 && n === sichtbar; $("#b-alle").indeterminate = n > 0 && n < sichtbar;
+  $$("[data-sammel]").forEach(b => b.disabled = !n);
+}
+$("#b-filter").addEventListener("click", ev => { const b = ev.target.closest("[data-bf]"); if (!b) return;
+  bFilter = b.dataset.bf; lsSchreiben("bfilter2", bFilter); offenId = null; bGewaehlt.clear(); zeigeBefehle(); });
+$("#b-filter").addEventListener("change", ev => { if (ev.target.id === "b-echo") { bEcho = ev.target.value; zeigeBefehle(); } });
+$("#b-suche").oninput = zeigeBefehle;
+$("#b-aktualisieren").onclick = () => ladeBefehle();
+$("#b-neu-laden").onclick = () => ladeBefehle();
+$("#b-liste").addEventListener("input", ev => { if (!ev.target.matches(".p-text")) return; entwuerfe[ev.target.closest("[data-bid]").dataset.bid] = ev.target.value; });
+$("#b-liste").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches(".p-text")) ev.target.closest("[data-bid]").querySelector("[data-b=korrigiert]").click(); });
+$("#b-liste").addEventListener("change", ev => {
+  if (ev.target.matches("[data-regel-an]")) { regelAn[ev.target.closest("[data-bid]").dataset.bid] = ev.target.checked; return; }
+  const id = ev.target.dataset.bw; if (!id) return;
+  ev.target.checked ? bGewaehlt.add(id) : bGewaehlt.delete(id); bSammel($$("#b-liste [data-bw]").length); });
+$("#b-alle").onchange = ev => { bGewaehlt.clear(); if (ev.target.checked) $$("#b-liste [data-bw]").forEach(c => bGewaehlt.add(c.dataset.bw)); zeigeBefehle(); };
+$$("[data-sammel]").forEach(b => b.onclick = async () => {
+  const gew = [...bGewaehlt], aktion = b.dataset.sammel; if (!gew.length) return;
+  try {
+    let n = 0;
+    if (aktion === "loeschen") {
+      if (!confirm(`${gew.length} Befehle löschen? Die Aufnahmen werden ebenfalls gelöscht (auch in Google Drive).`)) return;
+      n = (await post("befehle/loeschen", { ids: gew })).anzahl; melden(`${n} gelöscht`);
+    } else {
+      for (const vid of gew) { const e = verlauf.find(x => x.id === vid); if (!e) continue;
+        await post("beschriftung", { vid, audio: e.audio || "", aktion }); n++; }
+      melden(`${n} Befehle: ${BEARB_NAME[aktion]}`);
+    }
+    gew.forEach(id => delete entwuerfe[id]); bGewaehlt.clear(); ladeBefehle();
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+document.addEventListener("click", ev => {   // „Regel ansehen“ → Korrekturliste mit Suche
+  const r = ev.target.closest("[data-regel-ansehen]"); if (!r) return; ev.preventDefault();
+  zeigeTab("einstellungen", "sprache");
+  setTimeout(() => { const k = $('[data-karte="e-korrektur"]'); k.classList.remove("zu"); $("#k-suche").value = r.dataset.regelAnsehen;
+    $("#k-suche").dispatchEvent(new Event("input")); k.scrollIntoView({ behavior: "smooth" }); }, 300);
+});
+$("#b-liste").addEventListener("click", async ev => {
+  const z = ev.target.closest("[data-bid]"); if (!z) return;
+  const knopf = ev.target.closest("[data-b]");
+  if (!knopf) {   // Kopfzeile antippen → auf-/zuklappen
+    if (ev.target.closest(".befehl-kopf") && !ev.target.closest("input, button, a, select")) { offenId = offenId === z.dataset.bid ? null : z.dataset.bid; zeigeBefehle(); }
+    return;
+  }
+  const aktion = knopf.dataset.b, e = verlauf[Number(z.dataset.v)];
+  let text = knopf.dataset.text ?? ((z.querySelector(".p-text") || {}).value?.trim() || "");
+  const regel = !!(z.querySelector("[data-regel-an]") || {}).checked;
+  if (aktion === "korrigiert") {
+    if (!text) { melden("Bitte den richtigen Text eintragen"); return; }
+    if (!knopf.dataset.geprueft) {
+      const r = await tippfehler(text);
+      if (r.aenderungen.length) {   // erst nachfragen – übernommen wird nur, was du bestätigst
+        const box = z.querySelector(".tippfehler") || document.createElement("div");
+        box.className = "banner tippfehler"; box.style.margin = "6px 0 0";
+        box.innerHTML = `Mögliche Tippfehler: ${esc(aenderungenText(r.aenderungen))}
+          <div class="reihe" style="margin-top:6px"><button class="btn primaer klein" data-b="korrigiert" data-geprueft="1" data-text="${esc(r.vorschlag)}">Korrigieren und speichern</button>
+          <button class="btn klein" data-b="korrigiert" data-geprueft="1" data-text="${esc(text)}">So lassen und speichern</button></div>`;
+        z.querySelector(".p-text").closest(".feld").after(box);
+        return;
+      }
+    }
+  }
+  try {
+    await post("beschriftung", { vid: e.id, audio: e.audio || "", aktion, text: aktion === "korrigiert" ? text : "", regel: aktion === "korrigiert" && regel });
+    melden(aktion === "korrigiert" ? (regel ? "Text korrigiert und Regel angelegt" : "Text korrigiert – zählt fürs Training")
+      : aktion === "zuruecksetzen" ? "Bearbeitung zurückgesetzt" : BEARB_NAME[aktion]);
+    delete entwuerfe[z.dataset.bid]; delete regelAn[z.dataset.bid]; offenId = null; ladeBefehle();
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+// neue Befehle: nur Hinweis, nie selbst neu aufbauen (würde Eingaben stören)
+setInterval(async () => {
+  try {
+    const v = await api("verlauf");
+    const n = zuPruefen(v).length;
+    $("#zahl-offen").innerHTML = n ? `<span class="zahl">${n}</span>` : "";
+    if (!$("#tab-befehle").hidden) $("#b-neu").hidden = JSON.stringify([v.length && v[0].zeit, n]) === bStand;
+  } catch (e) {}
+}, 15000);
+
+// ============================================================ Training
+let aPoll = null, aStand = null, letzteRunde = null;
+async function ladeTraining() {
+  const [st, sat, a, t] = await Promise.all([api("status"), api("satelliten").catch(() => ({ satelliten: [], ohne_zuordnung: 0 })), api("aufnahme"), api("training")]);
+  status = st; personen = st.einstellungen.personen || []; satelliten = sat.satelliten || [];
+  personAuswahl(); echoAuswahl(); bestandZeigen(sat.ohne_zuordnung || 0);
+  planLaden();
+  $("#t-warnung").innerHTML = !st.einstellungen.audio_speichern ? `<div class="banner" style="margin:0 0 8px">Zurzeit werden keine Befehle gespeichert – sie sind die Testmenge.
+    <button class="btn klein" id="t-alle">Alle Befehle speichern</button></div>` : "";
+  const ta = $("#t-alle"); if (ta) ta.onclick = async () => { await post("einstellungen", { audio_speichern: true }); melden("Ab jetzt werden alle Befehle gespeichert"); ladeTraining(); };
+  statistikZeigen(t.statistik, "#t-statistik"); prueflisteLaden();
+  $("#t-daten-info").textContent = `${t.statistik.gesamt} Aufnahmen · ${t.statistik.aufgenommen || 0} Training`;
+  aStand = null; zeigeAufnahme(a);
+  if (!aPoll) aPoll = setInterval(() => {
+    if ($("#tab-training").hidden) { clearInterval(aPoll); aPoll = null; return; }
+    api("aufnahme").then(zeigeAufnahme).catch(() => {});
+  }, 400);
+}
+// ---------- Abgleich: Trainingstexte ↔ Home Assistant
+let abDaten = null;
+async function abgleichLaden() {
+  $("#ab-pruefen").disabled = true;
+  try { abDaten = await api("abgleich"); } catch (e) { $("#ab-liste").textContent = "Fehler: " + e.message; return; }
+  finally { $("#ab-pruefen").disabled = false; }
+  const o = abDaten.ohne_entsprechung, sw = abDaten.schreibweise;
+  const no = o.reduce((a, g) => a + g.anzahl, 0), nsw = sw.reduce((a, g) => a + g.anzahl, 0);
+  $("#ab-info").textContent = (no || nsw) ? `${no} ohne Entsprechung · ${nsw} andere Schreibweise` : "alles passt ✓";
+  let h = "";
+  if (sw.length) h += `<div class="feldname">Andere Schreibweise als in Home Assistant</div>
+    <div class="hinweis" style="margin-bottom:6px">Klingt gleich, ist nur anders geschrieben – umschreiben, dann lernt das Modell die Schreibweise von Home Assistant.</div>` +
+    sw.map((g, i) => `<div class="zeile"><div class="mitte"><b>${esc(g.alt)}</b> → <b>${esc(g.neu)}</b>
+        <div class="hinweis">${g.anzahl}× · z. B. „${esc(g.beispiel)}“</div></div>
+        <button class="btn primaer klein" data-ab-sw="${i}">umschreiben</button></div>`).join("");
+  if (o.length) h += `<div class="feldname" style="margin-top:12px">Ohne Entsprechung in Home Assistant</div>
+    <div class="hinweis" style="margin-bottom:6px">Kein Gerät, Alias, keine Automation oder Befehlsgruppe passt. Weggefallen → <b>aus dem Training nehmen</b>
+      (wird als unbrauchbar markiert, über die Prüfliste zurückholbar) · gibt es unter anderem Namen → <b>umbenennen</b> · gehört so → <b>passt so</b>.</div>` +
+    o.map((g, i) => `<div class="pz"><div class="pz-kopf"><input type="checkbox" data-ab-w="${i}"><b>„${esc(g.text)}“</b>
+        <span class="hinweis">${g.anzahl}×${g.training ? ` · ${g.training} Training` : ""}${g.alltag ? ` · ${g.alltag} Alltag` : ""}</span></div>
+      ${g.audio ? `<audio controls preload="none" src="api/audio/${encodeURIComponent(g.audio)}"></audio>` : ""}
+      <div class="reihe"><button class="btn klein" data-ab-weg="${i}">aus dem Training nehmen</button>
+        <button class="btn klein" data-ab-um="${i}">umbenennen…</button>
+        <button class="btn klein subtil" data-ab-ok="${i}">passt so</button></div></div>`).join("") +
+    `<div class="reihe" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn klein" id="ab-alle">alle auswählen</button>
+      <button class="btn klein" id="ab-weg-gew">ausgewählte aus dem Training nehmen</button></div>`;
+  if (abDaten.ausgeblendet) h += `<div class="hinweis" style="margin-top:8px">${abDaten.ausgeblendet} Texte als „passt so“ ausgeblendet ·
+    <button class="btn klein subtil" id="ab-ok-zurueck">wieder anzeigen</button></div>`;
+  $("#ab-liste").innerHTML = h || `<div class="hinweis">Alle Trainingstexte passen zu Home Assistant ✓</div>`;
+}
+$("#ab-pruefen").onclick = () => { $("#t-abgleich-karte").classList.remove("zu"); abgleichLaden(); };
+async function abWeg(texte) {
+  const n = texte.length === 1 ? `„${texte[0]}“` : `${texte.length} Texte`;
+  if (!confirm(`Alle Aufnahmen mit ${n} aus dem Training nehmen?\n\nSie werden als unbrauchbar markiert und lassen sich über die Prüfliste zurückholen.`)) return;
+  try { const r = await post("abgleich", { aus_training: texte }); melden(`${r.anzahl} Aufnahmen aus dem Training genommen`); }
+  catch (err) { melden("Fehler: " + err.message); }
+  abgleichLaden(); trainingZahlenNeu(); prueflisteLaden();
+}
+$("#ab-liste").addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b || !abDaten) return;
+  const o = abDaten.ohne_entsprechung;
+  if (b.id === "ab-alle") { $$("#ab-liste [data-ab-w]").forEach(c => c.checked = true); return; }
+  if (b.id === "ab-weg-gew") {
+    const t = $$("#ab-liste [data-ab-w]:checked").map(c => o[Number(c.dataset.abW)].text);
+    if (!t.length) { melden("Erst auswählen"); return; } return abWeg(t);
+  }
+  if (b.id === "ab-ok-zurueck") { await post("abgleich", { passt_zuruecksetzen: true }); return abgleichLaden(); }
+  if (b.dataset.abWeg !== undefined) return abWeg([o[Number(b.dataset.abWeg)].text]);
+  if (b.dataset.abOk !== undefined) { await post("abgleich", { passt: o[Number(b.dataset.abOk)].text }); melden("Ausgeblendet"); return abgleichLaden(); }
+  if (b.dataset.abUm !== undefined || b.dataset.abSw !== undefined) {
+    const [alt, neu] = b.dataset.abSw !== undefined ? [abDaten.schreibweise[Number(b.dataset.abSw)].alt, abDaten.schreibweise[Number(b.dataset.abSw)].neu]
+                                                    : [o[Number(b.dataset.abUm)].text, ""];
+    $("#er-alt").value = alt; $("#er-neu").value = neu;
+    const k = $('[data-karte="t-rechtschreibung"]'); k.classList.remove("zu");
+    if (neu) $("#er-zaehlen").click(); else $("#er-neu").focus();
+    setTimeout(() => $("#er-alt").scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+    melden(neu ? "Vorschau unter „Suchen und ersetzen“ – dort bestätigen" : "Neuen Text eintragen, dann Vorschau");
+  }
+});
+// ---------- Prüfliste: Aufnahmen ohne verwendbaren Text
+let pArt = "alle", pN = 30, pDaten = null; const pGewaehlt = new Set(), pEntwurf = {};
+async function prueflisteLaden() {
+  try { pDaten = await api(`pruefliste?art=${pArt}&n=${pN}`); } catch (e) { $("#pl-liste").textContent = "Fehler: " + e.message; return; }
+  const a = pDaten.anzahl, gesamt = a.unbrauchbar + a.ohne_text;
+  $("#pl-info").textContent = gesamt ? `${a.ohne_text} ungeprüft · ${a.unbrauchbar} ignoriert` : "alles eingeordnet ✓";
+  $$("[data-pf]").forEach(b => b.classList.toggle("an", b.dataset.pf === pArt));
+  const da = new Set(pDaten.eintraege.map(e => e.audio)); [...pGewaehlt].forEach(x => da.has(x) || pGewaehlt.delete(x));
+  const zeit = z => (z || "").replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d).*/, "$3.$2. $4");
+  $("#pl-liste").innerHTML = pDaten.eintraege.length ? pDaten.eintraege.map(e => `<div class="pz" data-pa="${esc(e.audio)}">
+    <div class="pz-kopf"><input type="checkbox" data-pw ${pGewaehlt.has(e.audio) ? "checked" : ""}>
+      <span class="hinweis">${esc(zeit(e.zeit))}</span>
+      ${e.gruppe === "unbrauchbar" ? `<span class="badge b-grau">⊘ ignoriert</span>` : `<span class="badge b-warn">● ungeprüft</span>`}
+      ${e.training ? `<span class="badge b-grau">Trainingsaufnahme</span>` : ""}
+      ${e.echo ? `<span class="hinweis">${esc(e.echo)}</span>` : ""}</div>
+    <div style="margin-top:4px">erkannt: <b>${e.stt ? "„" + esc(e.stt) + "“" : "(nichts)"}</b>${e.ha_grund ? ` <span class="hinweis">· ${esc(e.ha_grund)}</span>` : ""}
+      ${e.vorschlag ? ` <button class="btn klein subtil" data-pv="${esc(e.vorschlag)}">ins Feld übernehmen</button>` : ""}</div>
+    ${e.lokal ? `<audio controls preload="none" src="api/audio/${encodeURIComponent(e.audio)}"></audio>`
+              : `<div class="hinweis" style="margin:6px 0">Aufnahme liegt nur noch in Google Drive – hier nicht abspielbar</div>`}
+    <div class="reihe"><input type="text" data-pt value="${esc(pEntwurf[e.audio] ?? "")}" placeholder="was wurde gesagt?">
+      <button class="btn primaer klein" data-pk="korrigiert">✎ Text korrigieren</button>
+      <button class="btn klein" data-pk="leer">∅ Leer</button>
+      <button class="btn klein" data-pk="ungueltig">✗ kein gültiger Befehl</button>
+      ${e.gruppe === "unbrauchbar" ? "" : `<button class="btn klein" data-pk="ignoriert">⊘ ignorieren</button>`}</div>
+  </div>`).join("") : `<div class="hinweis">Nichts zu prüfen ✓</div>`;
+  const rest = (pArt === "alle" ? gesamt : a[pArt]) - pDaten.eintraege.length;
+  $("#pl-mehr").hidden = rest <= 0; $("#pl-mehr").textContent = `Mehr anzeigen (${rest} weitere)`;
+  pSammelZeigen();
+}
+function pSammelZeigen() {
+  $("#pl-sammel").hidden = !pGewaehlt.size; $("#pl-gewaehlt").textContent = `${pGewaehlt.size} ausgewählt:`;
+}
+$$("[data-pf]").forEach(b => b.onclick = () => { pArt = b.dataset.pf; pN = 30; prueflisteLaden(); });
+$("#pl-mehr").onclick = () => { pN += 30; prueflisteLaden(); };
+$("#pl-liste").addEventListener("input", ev => { if (ev.target.matches("[data-pt]")) pEntwurf[ev.target.closest("[data-pa]").dataset.pa] = ev.target.value; });
+$("#pl-liste").addEventListener("change", ev => {
+  if (!ev.target.matches("[data-pw]")) return;
+  const a = ev.target.closest("[data-pa]").dataset.pa; ev.target.checked ? pGewaehlt.add(a) : pGewaehlt.delete(a); pSammelZeigen();
+});
+$("#pl-liste").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-pt]")) ev.target.closest("[data-pa]").querySelector("[data-pk=korrigiert]").click(); });
+$("#pl-liste").addEventListener("click", async ev => {
+  const pv = ev.target.closest("[data-pv]");
+  if (pv) { const f = pv.closest("[data-pa]").querySelector("[data-pt]"); f.value = pv.dataset.pv; pEntwurf[pv.closest("[data-pa]").dataset.pa] = f.value; f.focus(); return; }
+  const k = ev.target.closest("[data-pk]"); if (!k) return;
+  const z = k.closest("[data-pa]"), audio = z.dataset.pa, aktion = k.dataset.pk;
+  let text = z.querySelector("[data-pt]").value.trim();
+  if (aktion === "korrigiert" && !text) { melden("Bitte den richtigen Text eintragen"); return; }
+  try {
+    if (aktion === "korrigiert") text = await textGeprueft(text);
+    await post("beschriftung", { audio, aktion, text: aktion === "korrigiert" ? text : "" });
+    melden(aktion === "korrigiert" ? "Text korrigiert – zählt jetzt fürs Training" : BEARB_NAME[aktion]);
+    delete pEntwurf[audio]; pGewaehlt.delete(audio); prueflisteLaden(); trainingZahlenNeu();
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+$("#pl-sammel").addEventListener("click", async ev => {
+  const k = ev.target.closest("[data-ps]"); if (!k) return;
+  if (k.dataset.ps === "keine") { pGewaehlt.clear(); prueflisteLaden(); return; }
+  const was = "als " + BEARB_NAME[k.dataset.ps];
+  if (!confirm(`${pGewaehlt.size} Aufnahmen ${was} speichern?`)) return;
+  let n = 0;
+  try { for (const audio of [...pGewaehlt]) { await post("beschriftung", { audio, aktion: k.dataset.ps }); pGewaehlt.delete(audio); n++; } }
+  catch (err) { melden("Fehler: " + err.message); }
+  melden(`${n} Aufnahmen ${was} gespeichert`); prueflisteLaden(); trainingZahlenNeu();
+});
+async function trainingZahlenNeu() {
+  try { const t = await api("training"); statistikZeigen(t.statistik, "#t-statistik"); } catch (e) {}
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-zur-pruefung]"); if (!b) return;
+  pArt = b.dataset.zurPruefung; pN = 30;
+  const karte = $("#t-pruef-karte");
+  if ($("#tab-training").hidden) { const r = $('[data-tab="training"]'); if (r) r.click(); }
+  karte.classList.remove("zu"); lsSchreiben("karte:t-pruef", "auf");
+  prueflisteLaden(); setTimeout(() => karte.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+});
+// ---------- Trainingsplan (Zielmenge)
+let plan = null;
+async function planLaden() {
+  try { plan = await api("trainingsplan"); } catch (e) { return; }
+  standZeigen(plan, "#t-stand", true); planZeigen();
+}
+function aufschluesselungHtml(a) {
+  if (!a || !a.training) return "";
+  const teile = [[a.zaehlt, "zählen zum Ziel"], [a.ueber_ziel, "über dem Ziel (zu viele gleiche Geräte/Sätze)"],
+    [a.ohne_zuordnung, "ohne passende Person/Echo"], [a.nicht_einordenbar, "keinem Gerät oder keiner Gruppe zuordenbar"],
+    [a.unbrauchbar, "unbrauchbar"]].filter(x => x[0] > 0);
+  const bsp = (a.nicht_einordenbar_beispiele || []).map(([t, n]) => `„${esc(t)}“${n > 1 ? " " + n + "×" : ""}`).join(", ");
+  return `<details style="margin-top:8px"><summary class="hinweis" style="cursor:pointer">Von ${a.training} Trainingsaufnahmen …</summary>
+    <div class="hinweis" style="margin-top:4px">${teile.map(([n, t]) => `<div><b>${n}</b> ${t}</div>`).join("")}
+    ${bsp ? `<div style="margin-top:4px">Nicht zuordenbar z. B.: ${bsp}</div>` : ""}</div></details>`;
+}
+function standZeigen(pl, ziel, waehlbar) {
+  const g = pl.gesamt, pe = `${$(".a-person").value}|${$(".a-echo").value}`;
+  $(ziel).innerHTML = pl.kombis.length ? pl.kombis.map(k => `<div class="kombi ${waehlbar && pe === k.person + "|" + k.echo ? "an" : ""}" ${waehlbar ? `data-kombi="${esc(k.person)}|${esc(k.echo)}" style="cursor:pointer"` : ""}>
+      <span><span class="punkt ampel-${k.ampel}"></span>${esc(k.person_name)} · ${esc(k.echo_name)}${k.raum ? ` <span class="hinweis">(${esc(k.raum)})</span>` : ""}</span>
+      <span class="hinweis" style="text-align:right">${k.hat}/${k.ziel} · ${k.prozent} %</span>
+      <div class="balken"><i class="ampel-${k.ampel}" style="width:${Math.min(100, k.prozent)}%"></i></div></div>`).join("") +
+    `<div class="zeile" style="margin-top:6px"><div class="mitte">${g.bereit
+      ? `<span class="badge b-gut">✓ Bereit zum Training</span> <span class="hinweis">${esc(g.haupt)} hat ${g.bereit_ab} % erreicht</span>`
+      : `<span class="hinweis">Bereit zum ersten Training, wenn ${esc(g.haupt)} ${g.bereit_ab} % erreicht.</span>`}</div><b>${g.prozent} %</b></div>` +
+    aufschluesselungHtml(pl.aufschluesselung)
+    : `<div class="leer">Keine Personen oder Echos – Einstellungen → Training</div>`;
+}
+function planZeigen() {
+  if (!plan) return;
+  const pe = `${$(".a-person").value}|${$(".a-echo").value}`;
+  $$("#t-stand [data-kombi]").forEach(z => z.classList.toggle("an", z.dataset.kombi === pe));
+  const k = plan.kombis.find(x => `${x.person}|${x.echo}` === pe);
+  $("#t-plan-info").textContent = k ? `${k.person_name} · ${k.echo_name}: ${k.hat} von ${k.ziel}` : "Person und Echo wählen";
+  const zeilen = plan.einheiten.map(e => ({ e, w: e.je[pe] || { ziel: 0, hat: 0 } })).filter(x => x.w.ziel > 0)
+    .sort((a, b) => (b.w.ziel - b.w.hat) - (a.w.ziel - a.w.hat));
+  let art = "";
+  $("#t-plan").innerHTML = zeilen.map(({ e, w }) => {
+    const proz = Math.min(100, Math.round(100 * w.hat / w.ziel)), amp = proz >= 70 ? "gruen" : proz >= 30 ? "gelb" : "rot";
+    return `<div class="zeile" style="align-items:flex-start"><div class="mitte"><div class="titel">${esc(e.titel)}
+        <span class="badge b-grau">${e.art === "geraet" ? "Gerät" : e.art === "automation" ? (e.typ === "eigene" ? "Eigene Sätze" : "Automation") : e.art === "medien" ? ({ playlist: "Playlist", radio: "Radio", kuenstler: "Künstler" }[e.typ] || "Medien") : "Befehlsgruppe"}</span></div>
+      <div class="hinweis">${esc(e.gruende.join(" · "))}${e.haupt_echo ? ` · meist am ${esc(e.haupt_echo)}` : ""}</div></div>
+      <div style="width:120px;flex:none;padding-top:6px"><div class="balken"><i class="ampel-${amp}" style="width:${proz}%"></i></div></div>
+      <span class="hinweis" style="width:52px;text-align:right;flex:none">${w.hat}/${w.ziel}</span></div>`;
+  }).join("") || `<div class="leer">Person und Echo wählen</div>`;
+}
+$("#t-stand").addEventListener("click", ev => {
+  const z = ev.target.closest("[data-kombi]"); if (!z || (aStand && aStand.aktiv)) return;
+  const [p, e] = z.dataset.kombi.split("|"); $(".a-person").value = p; $(".a-echo").value = e; echoRaum(); planZeigen();
+});
+function personAuswahl() {
+  const sel = $(".a-person"), alt = sel.value;
+  sel.innerHTML = personen.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  if (alt && personen.some(p => p.id === alt)) sel.value = alt;
+}
+function echoAuswahl() {
+  const sel = $(".a-echo"), alt = sel.value;
+  sel.innerHTML = `<option value="">– auswählen –</option>` + satelliten.map(s => `<option value="${esc(s.entity_id)}">${esc(s.name)}</option>`).join("");
+  if (alt) sel.value = alt; echoRaum();
+}
+function echoRaum() { const s = satelliten.find(x => x.entity_id === $(".a-echo").value);
+  $("#a-echo-raum").textContent = s ? (s.raum ? "Raum: " + s.raum : "kein Raum zugeordnet") : ""; }
+$(".a-echo").onchange = () => { echoRaum(); planZeigen(); if (aStand && aStand.aktiv) aufnahmeAktion("einstellen", { echo: $(".a-echo").value }); };
+$(".a-person").onchange = () => { planZeigen(); if (aStand && aStand.aktiv) aufnahmeAktion("einstellen", { person: $(".a-person").value }); };
+function bestandZeigen(n) {
+  const b = $("#a-bestand"); b.hidden = !n; if (!n) return;
+  b.innerHTML = `<div class="karte-kopf"><h3>Bisherige Aufnahmen zuordnen</h3><span class="info">${n} ohne Person und Echo</span></div>
+    <div class="karte-inhalt"><div class="feld"><label class="feldname">Wer hat gesprochen?</label><select id="z-person">${personen.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
+    <div class="feld"><label class="feldname">An welchem Echo?</label><select id="z-echo"><option value="">– Echo –</option>${satelliten.map(s => `<option value="${esc(s.entity_id)}">${esc(s.name)}</option>`).join("")}</select></div>
+    <button class="btn primaer" id="z-ok">Zuordnen</button></div>`;
+  $("#z-ok").onclick = async () => {
+    try { const r = await post("training/zuordnen", { person: $("#z-person").value, echo: $("#z-echo").value }); melden(`${r.anzahl} Aufnahmen zugeordnet`); ladeTraining(); }
+    catch (err) { melden("Fehler: " + err.message); }
+  };
+}
+const MODUS_INFO = { stream: "Echo auf Aktivierungswort „Home Assistant“ + Assistent „Training“ stellen, dann Satz für Satz sprechen – ohne „Alexa“.",
+  alexa: "Echo bleibt wie er ist. Jeden Satz mit „Alexa, …“ sagen – exakt das Audio aus dem Alltag. Befehle werden in der Runde nicht ausgeführt." };
+let modus = lsLesen("modus", "stream");
+function modusZeigen(m) { modus = m; $$("#a-modus button").forEach(b => b.classList.toggle("an", b.dataset.m === m)); $("#a-modus-info").textContent = MODUS_INFO[m]; }
+$("#a-modus").onclick = ev => { const b = ev.target.closest("[data-m]"); if (!b) return; modusZeigen(b.dataset.m); lsSchreiben("modus", b.dataset.m);
+  if (aStand && aStand.aktiv) aufnahmeAktion("einstellen", { modus: b.dataset.m }); };
+modusZeigen(modus);
+function zeigeAufnahme(a) {
+  const neu = !aStand, warAktiv = aStand && aStand.aktiv; aStand = a;
+  if (warAktiv && !a.aktiv) planLaden();   // Runde vorbei → Fortschritt neu berechnen
+  const alexa = a.einstellungen.modus === "alexa" && a.aktiv;
+  $("#t-neu").hidden = a.aktiv; $("#t-lauf").hidden = !a.aktiv; $("#t-runde").hidden = !a.aktiv;
+  $("#a-pause").hidden = $("#a-beenden").hidden = !a.aktiv;
+  $("#t-badge").innerHTML = a.aktiv ? (a.pausiert ? `<span class="badge b-grau">⏸ pausiert</span>` : `<span class="badge b-marke">● Runde läuft</span>`) : "";
+  if (a.aktiv) {
+    if (document.activeElement !== $("#a-modus")) modusZeigen(a.einstellungen.modus || "stream");
+    $("#a-stream").innerHTML = alexa ? `<span class="badge b-marke">Alexa-Modus</span>`
+      : a.streams ? `<span class="badge b-gut">● ${a.zustand === "spricht" ? "Aufnahme" : "hört zu"}</span>` : `<span class="badge b-schlecht">kein Stream</span>`;
+    const pn = (personen.find(p => p.id === a.einstellungen.person) || {}).name || "", en = (satelliten.find(x => x.entity_id === a.einstellungen.echo) || {}).name || "";
+    $("#a-fortschritt").textContent = `${a.fertig} von ${a.gesamt} aufgenommen` + (pn || en ? ` · ${pn}${en ? " am " + en : ""}` : "");
+    $("#a-balken").style.width = (a.gesamt ? Math.round(100 * a.fertig / a.gesamt) : 0) + "%";
+    if (document.activeElement !== $(".a-person") && a.einstellungen.person) $(".a-person").value = a.einstellungen.person;
+    if (document.activeElement !== $(".a-echo") && a.einstellungen.echo) { $(".a-echo").value = a.einstellungen.echo; echoRaum(); }
+    $("#a-satz").textContent = (a.pausiert ? "⏸ " : "") + (alexa ? "Alexa, " : "") + (a.aktuell || "");
+    $("#a-satz").style.opacity = a.pausiert || a.zwangspause_s > 0 ? .45 : 1;
+    $("#a-naechster").textContent = a.naechster ? "Danach: „" + a.naechster + "“" : "";
+    $("#a-pause").textContent = a.pausiert ? "Weiter" : "Pause";
+    $("#a-meldung").textContent = a.meldung || "";
+    const zw = a.zwangspause_s > 0 && alexa;
+    $("#a-zwang").hidden = !zw;
+    if (zw) $("#a-zwang").innerHTML = `Verschnaufpause für den Echo: noch <b>${Math.floor(a.zwangspause_s / 60)}:${String(a.zwangspause_s % 60).padStart(2, "0")}</b>.
+      Befehle werden in der Zeit normal ausgeführt. <button class="btn klein" data-aktion="zwangspause_ende">Jetzt weitermachen</button>`;
+    $("#a-pegel-box").hidden = !a.streams || alexa;
+    if (a.streams) {
+      const proz = db => Math.max(0, Math.min(100, (db + 80) / 80 * 100));
+      $("#a-pegel").style.width = proz(a.pegel_db) + "%";
+      $("#a-pegel").style.background = a.zustand === "spricht" ? "var(--schlecht)" : "var(--gut)";
+      $("#a-schwelle").style.left = proz(a.schwelle_abs) + "%";
+      $("#a-pegel-text").textContent = `Pegel ${a.pegel_db} dB · Grundrauschen ${a.rauschen_db} dB`;
+    }
+  } else if (neu) {
+    if (!$("#a-saetze").value) $("#a-saetze").value = a.saetze_text || "";
+    $("#a-filter").value = a.einstellungen.filter || "";
+    anzahlZeigen();
+  }
+  const schluessel = a.letzte.map(x => x.datei).join("|");
+  if ($("#a-letzte").dataset.s !== schluessel) {
+    $("#a-letzte").dataset.s = schluessel;
+    $("#a-letzte-info").textContent = a.letzte.length ? `${a.letzte.length} zuletzt` : "";
+    $("#a-letzte").innerHTML = a.letzte.length ? a.letzte.map(x => `<div class="zeile"><span class="badge b-gut">✓</span>
+      <div class="mitte">${esc(x.satz)} <span class="hinweis">· ${x.dauer.toString().replace(".", ",")} s · ${esc(x.zeit)}</span></div>
+      <button class="btn klein subtil" data-spielen="${esc(x.datei)}" title="Anhören">▶</button>
+      <button class="btn klein subtil" data-verwerfen="${esc(x.datei)}" title="Verwerfen">↶</button></div>`).join("")
+      : `<div class="hinweis">Noch nichts aufgenommen. Anhören und Fehlversuche verwerfen geht hier.</div>`;
+  }
+}
+async function aufnahmeAktion(aktion, mehr = {}) {
+  try { zeigeAufnahme(await post("aufnahme/aktion", { aktion, ...mehr })); } catch (err) { melden("Fehler: " + err.message); }
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-aktion]"); if (b) aufnahmeAktion(b.dataset.aktion); });
+$("#a-pause").onclick = () => aufnahmeAktion(aStand && aStand.pausiert ? "weiter" : "pause");
+$("#a-beenden").onclick = () => { if (confirm("Trainingsrunde beenden? Bisherige Aufnahmen bleiben erhalten.")) aufnahmeAktion("beenden"); };
+$("#a-letzte").addEventListener("click", ev => { const d = ev.target.closest("[data-verwerfen]"); if (d) aufnahmeAktion("verwerfen", { datei: d.dataset.verwerfen }); });
+$("#a-filtern").onclick = () => { const f = $("#a-filter-lauf").value.trim(); if (f) aufnahmeAktion("filtern", { datei: f }); };
+let anzahlTimer = null;
+function anzahlZeigen() {
+  clearTimeout(anzahlTimer);
+  anzahlTimer = setTimeout(async () => {
+    const text = $("#a-saetze").value;
+    if (!text.trim()) { $("#a-anzahl").textContent = ""; return; }
+    if (rundeWdh) {
+      const z = text.split("\n").map(x => x.trim().replace(/\s+/g, " ")).filter(Boolean), n = z.reduce((a, x) => a + (rundeWdh[x] || 2), 0);
+      $("#a-anzahl").textContent = `${z.length} Sätze · ${n} Aufnahmen · ca. ${Math.max(1, Math.round(n * 7 / 60))} min`; return;
+    }
+    try { const r = await post("aufnahme/wiederholungen", { saetze: text });
+      $("#a-anzahl").textContent = `${r.saetze} Sätze · ${r.aufnahmen} Aufnahmen · ca. ${Math.max(1, Math.round(r.aufnahmen * 7 / 60))} min`; } catch (e) {}
+  }, 400);
+}
+let rundeWdh = null;   // Wiederholungen je Satz aus „Nächste Runde“
+$("#a-saetze").addEventListener("input", () => { anzahlZeigen(); });
+$("#a-frei-knopf").onclick = () => { $("#a-frei").hidden = !$("#a-frei").hidden; };
+$("#a-naechste").onclick = async () => {
+  const person = $(".a-person").value, echo = $(".a-echo").value;
+  if (!person || !echo) { melden("Bitte rechts auswählen, wer spricht und an welchem Echo"); return; }
+  if ($("#a-saetze").value.trim() && !confirm("Die Liste wird ersetzt. Weiter?")) return;
+  const k = $("#a-naechste"); k.disabled = true; k.textContent = "Rechne …";
+  try {
+    const r = await post("aufnahme/naechste_runde", { person, echo });
+    rundeWdh = Object.fromEntries(r.saetze.map(x => [x.satz, x.wdh]));
+    $("#a-saetze").value = r.saetze.map(x => x.satz).join("\n");
+    const je = {}; r.saetze.forEach(x => je[x.einheit] = (je[x.einheit] || 0) + x.wdh);
+    const top = Object.entries(je).sort((a, b) => b[1] - a[1]);
+    $("#a-schwerpunkt").innerHTML = r.saetze.length ? `Schwerpunkt: ${top.slice(0, 6).map(([n, z]) => `<span class="badge b-grau">${esc(n)} ${z}</span>`).join(" ")}${top.length > 6 ? ` +${top.length - 6} weitere` : ""}`
+      : `<span class="badge b-gut">✓ Für ${esc($(".a-person").selectedOptions[0].text)} am ${esc($(".a-echo").selectedOptions[0].text)} ist alles aufgenommen</span>`;
+    $("#a-anzahl").textContent = r.saetze.length ? `${r.saetze.length} Sätze · ${r.aufnahmen} Aufnahmen · ca. ${Math.max(1, Math.round(r.aufnahmen * 7 / 60))} min` : "";
+    const gruppen = {}; r.saetze.forEach(z => (gruppen[z.quelle || "unbekannt"] ||= []).push(z.satz));
+    $("#a-herkunft").innerHTML = Object.entries(gruppen).map(([q, s]) => `<div style="margin-top:6px"><b>${esc(q)}</b> – ${s.length} Sätze<br>${
+      s.slice(0, 4).map(esc).join(" · ")}${s.length > 4 ? " · …" : ""}</div>`).join("");
+    $("#a-herkunft-knopf").hidden = !r.saetze.length; $("#a-herkunft").hidden = true;
+  } catch (err) { melden("Fehler: " + err.message); }
+  finally { k.disabled = false; k.textContent = "Nächste Runde zusammenstellen"; }
+};
+$("#a-vorschlag").onclick = async () => {
+  const k = $("#a-vorschlag"); k.disabled = true; k.textContent = "Lade aktuelle Automationen …";
+  let alle;
+  rundeWdh = null; $("#a-schwerpunkt").innerHTML = "";
+  try { alle = (await api("aufnahme/vorschlaege?anzahl=10")).saetze; }
+  catch (err) { melden("Fehler: " + err.message); return; }
+  finally { k.disabled = false; k.textContent = "Zusammenstellen"; }
+  const b = $("#a-filter").value.split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  const treffer = alle.filter(z => !b.length || b.some(x => z.satz.toLowerCase().includes(x)));
+  if ($("#a-saetze").value.trim() && !confirm("Die Liste wird ersetzt. Weiter?")) return;
+  $("#a-saetze").value = treffer.map(z => z.satz).join("\n");
+  anzahlZeigen();
+  const gruppen = {}; treffer.forEach(z => (gruppen[z.quelle || "unbekannt"] ||= []).push(z.satz));
+  $("#a-herkunft").innerHTML = Object.entries(gruppen).map(([q, s]) => `<div style="margin-top:6px"><b>${esc(q)}</b> – ${s.length} Sätze<br>${
+    s.slice(0, 4).map(esc).join(" · ")}${s.length > 4 ? " · …" : ""}</div>`).join("");
+  $("#a-herkunft-knopf").hidden = !treffer.length; $("#a-herkunft").hidden = true;
+  if (!treffer.length) { $("#a-anzahl").textContent = b.length ? `Kein Satz enthält „${$("#a-filter").value.trim()}“` : "Keine Sätze – Einstellungen → Geräte und Namen prüfen"; return; }
+  melden(`${treffer.length} von ${alle.length} Sätzen zusammengestellt`);
+};
+$("#a-herkunft-knopf").onclick = () => $("#a-herkunft").hidden = !$("#a-herkunft").hidden;
+$("#a-start").onclick = async () => {
+  const person = $(".a-person").value, echo = $(".a-echo").value;
+  if (!person || !echo) { melden("Bitte rechts auswählen, wer spricht und an welchem Echo"); return; }
+  // Wiederholungen aus „Nächste Runde“ übernehmen (für von Hand ergänzte Sätze: automatisch)
+  const zeilen = $("#a-saetze").value.split("\n").map(z => z.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const wdh = rundeWdh ? Object.fromEntries(zeilen.map(z => [z, rundeWdh[z] || 2])) : "auto";
+  try { zeigeAufnahme(await post("aufnahme/start", { saetze: $("#a-saetze").value, wiederholungen: wdh, modus, filter: "", person, echo })); planLaden(); }
+  catch (err) { melden("Fehler: " + err.message); }
+};
+// Rechtschreibprüfung über den Bestand
+let rFunde = [];
+function zeigeFunde() {
+  $("#r-info").textContent = rFunde.length ? `${rFunde.length} mögliche Tippfehler` : "keine Tippfehler gefunden";
+  $("#r-liste").innerHTML = rFunde.length ? `<div class="reihe" style="margin-bottom:6px"><button class="btn primaer klein" id="r-alle">Alle übernehmen</button></div>` +
+    rFunde.map((f, i) => `<div class="zeile" style="align-items:flex-start"><div class="mitte">
+      <div><s class="hinweis">${esc(f.text)}</s> → <b>${esc(f.vorschlag)}</b></div>
+      <div class="hinweis">${esc(aenderungenText(f.aenderungen))} · ${Object.entries(f.quellen).map(([q, n]) => `${n}× ${q}`).join(", ")}</div></div>
+      <div class="reihe" style="flex:none"><button class="btn klein" data-r="${i}">Übernehmen</button><button class="btn klein subtil" data-r-weg="${i}">So lassen</button></div></div>`).join("")
+    : `<div class="leer">Keine möglichen Tippfehler gefunden</div>`;
+}
+$("#er-zaehlen").onclick = async () => {
+  const alt = $("#er-alt").value.trim(), neu = $("#er-neu").value.trim();
+  if (!alt || !neu) { melden("Bitte alt und neu eintragen"); return; }
+  try {
+    const r = await post("ersetzen", { alt, neu, nur_zaehlen: true });
+    $("#er-ergebnis").innerHTML = !r.anzahl ? `<div class="hinweis">„${esc(alt)}“ kommt nirgends vor.</div>`
+      : !r.geaendert ? `<div class="hinweis">${r.anzahl} Stelle${r.anzahl === 1 ? "" : "n"} gefunden – steht überall schon genau so da, nichts zu ändern.</div>`
+      : `<div class="hinweis">${r.anzahl} Stelle${r.anzahl === 1 ? "" : "n"} gefunden${r.geaendert < r.anzahl ? `, ${r.geaendert} davon ändern sich` : ""}, z. B.:</div>` +
+        r.beispiele.map(([a, b]) => `<div class="hinweis"><s>${esc(a)}</s> → <b>${esc(b)}</b></div>`).join("") +
+        `<button class="btn primaer klein" id="er-los" style="margin-top:6px">${r.geaendert} ersetzen</button>`;
+  } catch (err) { melden("Fehler: " + err.message); }
+};
+$("#er-ergebnis").addEventListener("click", async ev => {
+  if (ev.target.id !== "er-los") return;
+  try {
+    const r = await post("ersetzen", { alt: $("#er-alt").value.trim(), neu: $("#er-neu").value.trim() });
+    melden(`${r.geaendert} Stellen ersetzt`); if (abDaten) abgleichLaden(); $("#er-ergebnis").innerHTML = `<div class="hinweis">✓ ${r.geaendert} Stellen ersetzt</div>`;
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+$("#r-pruefen").onclick = async () => {
+  $('[data-karte="t-rechtschreibung"]').classList.remove("zu");
+  $("#r-pruefen").disabled = true;
+  try { rFunde = await api("rechtschreibung/alle"); zeigeFunde(); } catch (err) { melden("Fehler: " + err.message); }
+  finally { $("#r-pruefen").disabled = false; }
+};
+$("#r-liste").addEventListener("click", async ev => {
+  const alle = ev.target.closest("#r-alle"), i = ev.target.dataset.r, weg = ev.target.dataset.rWeg;
+  if (weg !== undefined) { rFunde.splice(Number(weg), 1); zeigeFunde(); return; }
+  const liste = alle ? rFunde : i !== undefined ? [rFunde[Number(i)]] : [];
+  if (!liste.length) return;
+  try {
+    const r = await post("rechtschreibung/anwenden", { liste: liste.map(f => ({ alt: f.text, neu: f.vorschlag })) });
+    melden(`${r.anzahl} Einträge korrigiert`);
+    rFunde = alle ? [] : rFunde.filter(f => f !== liste[0]); zeigeFunde(); planLaden();
+  } catch (err) { melden("Fehler: " + err.message); }
+});
+$("#t-zip").onclick = () => {
+  const q = $$(".t-q").filter(x => x.checked).map(x => x.value).join(",");
+  if (!q) { melden("Bitte mindestens eine Stufe wählen"); return; }
+  location.href = "api/training.zip?q=" + q;
+};
+
+// ============================================================ Übersicht
+async function ladeUebersicht() {
+  const [st, v, k, t, sat] = await Promise.all([api("status"), api("verlauf"), api("korrekturen"), api("training"),
+    api("satelliten").catch(() => ({ ohne_zuordnung: 0 }))]);
+  status = st; korrekturen = k; verlauf = v; offenZaehlen(); modellBadge(st.einstellungen);
+  const offen = zuPruefen(v).length;
+  const kz = kennzahlen(v), quote = kz.quote;
+  const schritte = [];
+  if (offen) schritte.push([`<b>${offen} Befehle prüfen</b> – Home Assistant konnte sie nicht annehmen oder es kam kein Text an.`, "befehle:zu_pruefen", "Prüfen"]);
+  if (sat.ohne_zuordnung) schritte.push([`<b>${sat.ohne_zuordnung} bisherige Trainingsaufnahmen</b> einer Person und einem Echo zuordnen.`, "training", "Zuordnen"]);
+  if (!t.drive.verbunden) schritte.push([`<b>Google Drive verbinden</b> – sonst bleiben alle Aufnahmen lokal.`, "einstellungen:speicherung", "Verbinden"]);
+  if (!st.einstellungen.stt_modell) schritte.push([`<b>Modell eintragen</b>, mit dem die Spracherkennung läuft – für den späteren Vergleich.`, "einstellungen:sprache", "Eintragen"]);
+  schritte.push([`<b>Trainingsrunde</b> aufnehmen – Sätze aus deinem Haushaltsprofil.`, "training", "Training"]);
+  $("#u-schritte").innerHTML = schritte.map(([t, ziel, knopf], i) => `<div class="zeile"><div class="mitte">${t}</div>
+    <button class="btn ${i ? "" : "primaer"} klein" data-gehe="${ziel.split(":")[0]}" ${ziel.includes(":") ? `data-e="${ziel.split(":")[1]}"` : ""}>${knopf}</button></div>`).join("");
+  $("#u-befehle").innerHTML = quote !== null ? `<div class="reihe" style="gap:22px;margin-bottom:10px">
+      <div><div class="kennzahl">${quote} %</div><div class="hinweis">ausgeführt</div></div>
+      <div><div class="kennzahl">${kz.regel} %</div><div class="hinweis">davon mit Regel</div></div>
+      <div><div class="kennzahl">${offen}</div><div class="hinweis">zu prüfen</div></div></div>
+    <div class="reihe">${Object.keys(AUSF_NAME).filter(x => kz.z[x]).map(x => `<span class="badge ${AUSF_STIL[x]}">${AUSF_NAME[x]} ${kz.z[x]}</span>`).join("")}</div>`
+    : `<div class="hinweis">Noch keine ausgewerteten Befehle.</div>`;
+  try { standZeigen(await api("trainingsplan"), "#u-stand", false); } catch (e) {}
+  const s = t.statistik;
+  $("#u-speicher").innerHTML = `<div class="reihe" style="margin-bottom:8px">${t.drive.verbunden ? `<span class="badge b-gut">● Google Drive verbunden</span>` : `<span class="badge b-grau">Google Drive nicht verbunden</span>`}</div>
+    <div class="zeile"><div class="mitte">lokal / in Drive / noch hochzuladen</div><b>${s.lokal} / ${s.in_drive} / ${s.ausstehend}</b></div>`;
+}
+
+// ============================================================ Start
+function driveWarnung(s) { $("#drive-warnung").hidden = !s.drive_warnung; $("#drive-warnung").textContent = s.drive_warnung ? "⚠ " + s.drive_warnung : ""; }
+api("status").then(s => { $("#version").textContent = s.version ? "v" + s.version : "";
+  $("#e-version").textContent = s.version ? "STT-Korrektur " + s.version : ""; driveWarnung(s); modellBadge(s.einstellungen); }).catch(() => {});
+api("verlauf").then(v => { verlauf = v; offenZaehlen(); }).catch(() => {});
+setInterval(() => api("status").then(driveWarnung).catch(() => {}), 300000);
+zeigeTab(lsLesen("tab", "befehle"));
+</script>
+</body>
+</html>

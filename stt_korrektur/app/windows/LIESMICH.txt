@@ -1,0 +1,65 @@
+STT-Korrektur – Whisper nachtrainieren (Windows)
+===============================================
+
+Was das Programm macht
+----------------------
+Es trainiert das Whisper-Modell „small“ mit deinen Trainingsaufnahmen nach – deine Stimmen, deine
+Echo-Mikrofone, deine Gerätenamen – und vergleicht danach auf deinen echten Alltagsbefehlen (Testmenge),
+ob das eigene Modell besser erkennt als das Original. Am Ende liegt ein fertiges Modell im
+faster-whisper-Format bereit (int8, wie „small-int8“) plus ein Bericht.
+
+Voraussetzungen
+---------------
+- Windows 10/11 mit NVIDIA-Grafikkarte (deine RTX 4060 mit 8 GB reicht) und aktuellem Treiber
+- Python 3.11 von python.org (beim Installieren „Add python.exe to PATH“ anhaken)
+- ca. 10 GB freier Platz (Python-Pakete, Modelle, Zwischenstände)
+- Die Aufnahmen: am einfachsten über „Google Drive für Desktop“ – dann liegt der Ordner, in den das
+  Add-on hochlädt (Standard: „STT-Korrektur“), z. B. unter G:\Meine Ablage\STT-Korrektur.
+  Alternativ: im Add-on Training → Trainingsdaten → „ZIP herunterladen“ und entpacken
+  (enthält aber nur Aufnahmen, die noch lokal liegen).
+
+So geht's
+---------
+1. Diesen Ordner irgendwohin entpacken, z. B. C:\STT-Training
+2. Doppelklick auf  daten_pruefen.bat  → Ordner mit metadata.csv angeben.
+   Zeigt, wie viele Aufnahmen fürs Training und wie viele Alltagsbefehle zum Testen da sind.
+   Der erste Start richtet Python ein (einmalig, dauert einige Minuten).
+3. Doppelklick auf  start_training.bat  → wieder den Ordner angeben.
+   Dauer bei ~1000 Trainingsaufnahmen auf der RTX 4060: grob 20–40 Minuten.
+   Das Programm misst zuerst das Original „small“, trainiert, wandelt um und misst danach das eigene Modell.
+4. Ergebnis im Ordner  ergebnisse\<Datum-Uhrzeit>\ :
+     bericht.md                         Vergleich vorher/nachher, nach Gerät, Echo und Person,
+                                        dazu die Sätze, die noch falsch erkannt werden
+     stt-small-eigen-int8\              das Modell für faster-whisper
+     stt-small-eigen-int8.zip           dasselbe als ZIP
+
+Optionen (start_training.bat --option wert)
+------------------------------------------
+  --vergleich small,medium   zusätzlich das Original „medium“ messen
+  --epochen 5                Trainingsdurchläufe (mehr Daten → eher weniger)
+  --batch 2                  kleiner (bei Speicherfehlern halbiert das Programm selbst)
+  --allgemein 0              keine allgemeinen deutschen Aufnahmen beimischen
+                             (Standard: 200 aus Google FLEURS, gegen Verlernen von normalem Deutsch)
+  --fortsetzen ergebnisse\20261211-2149   Training fertig, aber Umwandeln/Messen abgebrochen:
+                             nur diese Schritte nachholen
+  --basis openai/whisper-medium   medium statt small trainieren (langsamer, nur zum Vergleich)
+
+Wann trainieren?
+----------------
+Das Add-on zeigt unter Übersicht/Training „Bereit zum Training“, sobald die Hauptperson am Haupt-Echo
+70 % ihres Ziels erreicht hat. Vorher geht es auch, der Gewinn ist aber kleiner.
+Wichtig für einen aussagekräftigen Vergleich: im Add-on unter „Befehle“ einige Dutzend Alltagsbefehle
+bestätigen („✓ Richtig – als ausgeführt bestätigen“) oder beschriften.
+
+Modell verwenden
+----------------
+Das eigene Modell ersetzt in Home Assistant das Modell im Whisper-Add-on (faster-whisper).
+Wie es dorthin kommt, hängt von der Version deines Whisper-Add-ons ab (eigener Modellname/Pfad oder
+Hugging Face). Das klären wir gemeinsam, sobald das erste Modell fertig ist und der Bericht zeigt,
+dass es besser ist. Danach in STT-Korrektur unter Einstellungen → Sprache das Feld „Modell“ ändern,
+damit die Auswertung weiß, welches Modell lief.
+
+Datenschutz
+-----------
+Alles läuft auf deinem PC. Heruntergeladen werden nur die Programmpakete, das Whisper-Grundmodell und –
+wenn nicht abgeschaltet – die allgemeinen FLEURS-Aufnahmen. Hochgeladen wird nichts.

@@ -1,0 +1,8 @@
+# torch (mit CUDA) installiert start_training.bat vorher separat
+transformers==4.46.3
+peft==0.13.2
+accelerate==1.1.1
+faster-whisper==1.1.0
+soundfile>=0.12
+numpy
+datasets==3.1.0

@@ -1,0 +1,28 @@
+name: "STT-Korrektur"
+version: "2.36.2"
+slug: "stt_korrektur"
+description: "Spracherkennung aus Home Assistant mit Abgleich gegen deine Geräte, Korrekturliste und Aufnahmen"
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: "mdi:microphone-message"
+panel_title: "STT-Korrektur"
+homeassistant_api: true
+map:
+  - media:rw
+  - share:rw
+  - homeassistant_config:ro
+  - all_addon_configs:ro
+ports:
+  10310/tcp: null
+ports_description:
+  10310/tcp: "Wyoming (nur nötig, wenn HA das Add-on nicht über den Hostnamen erreicht)"
+options:
+  debug: false
+schema:
+  debug: bool
