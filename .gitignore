@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Trainingsergebnisse und Modelle vom Windows-Programm
+ergebnisse/
+*.safetensors
+*.bin
+# Aufnahmen und persönliche Daten nie ins Repository
+*.wav
+google_drive.json
+korrekturen*.json
+verlauf.json
+aufnahmen.jsonl
+profil.json
+einstellungen.json
+.DS_Store
+Thumbs.db
