@@ -506,6 +506,43 @@ class Dienst:
         auswahl = naechste_runde(plan, pool, person, echo, self.speicher.korrekturen, aufnahmen)
         return {"saetze": auswahl, "aufnahmen": sum(x["wdh"] for x in auswahl)}
 
+    async def freie_auswahl(self, anzahl: int = 20) -> dict:
+        """Satzvorrat für die freie Runde, jeder Satz einer Auswahl zugeordnet
+        (Befehlsgruppe, Medien-Art, Automation, Geräteart, einzelnes Gerät)."""
+        from zielmenge import Einordner, einheiten_bilden
+        saetze, herkunft = await self.trainingssaetze(anzahl, self.speicher.einstellungen.get("steuerwoerter_aus", []))
+        einheiten = einheiten_bilden(self.profil_uebersicht())
+        nach_key = {e["key"]: e for e in einheiten}
+        einordnen = Einordner(einheiten)
+        TYP = {"licht": "Lichter", "schalten": "Schalter & Steckdosen", "cover": "Rollläden & Abdeckungen", "": "sonstige Geräte"}
+        MEDIEN = {"playlist": "Playlists", "radio": "Radiosender", "kuenstler": "Künstler"}
+        auswahl: dict[str, dict] = {}
+        liste = []
+
+        def merken(aid, bereich, titel):
+            a = auswahl.setdefault(aid, {"id": aid, "bereich": bereich, "titel": titel, "anzahl": 0})
+            a["anzahl"] += 1
+            return aid
+        for satz in saetze:
+            e = nach_key.get(einordnen(satz))
+            ids = []
+            if not e:
+                ids.append(merken("sonst", "Sonstiges", "nicht zugeordnet"))
+            elif e["art"] == "gruppe":
+                ids.append(merken(e["key"], "Befehlsgruppen", e["titel"]))
+            elif e["art"] == "medien":
+                ids.append(merken("medien:" + e.get("typ", ""), "Medien abspielen", MEDIEN.get(e.get("typ", ""), e.get("typ", ""))))
+                ids.append(merken(e["key"], "Medien – einzeln", e["titel"]))
+            elif e["art"] == "automation":
+                ids.append(merken(e["key"], "Automationen", e["titel"]))
+            else:
+                ids.append(merken("typ:" + e.get("typ", ""), "Geräte", TYP.get(e.get("typ", ""), e.get("typ", ""))))
+                ids.append(merken(e["key"], "Geräte – einzeln", e["titel"]))
+            liste.append({"satz": satz, "quelle": herkunft.get(satz, ""), "auswahl": ids})
+        reihen = ["Befehlsgruppen", "Medien abspielen", "Automationen", "Geräte", "Sonstiges", "Medien – einzeln", "Geräte – einzeln"]
+        return {"auswahl": sorted(auswahl.values(), key=lambda a: (reihen.index(a["bereich"]), a["titel"].lower())),
+                "saetze": liste}
+
     def einordner(self):
         """Funktion Satz → Einheit (für metadata.csv)."""
         from zielmenge import Einordner, einheiten_bilden

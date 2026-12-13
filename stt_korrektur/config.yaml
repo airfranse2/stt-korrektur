@@ -1,5 +1,5 @@
 name: "STT-Korrektur"
-version: "2.36.2"
+version: "2.37.0"
 slug: "stt_korrektur"
 description: "Spracherkennung aus Home Assistant mit Abgleich gegen deine Geräte, Korrekturliste und Aufnahmen"
 arch:

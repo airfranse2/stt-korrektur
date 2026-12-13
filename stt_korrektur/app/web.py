@@ -475,6 +475,16 @@ def routen(dienst) -> web.Application:
     app.router.add_post("/api/aufnahme/start", aufnahme_start)
     app.router.add_post("/api/aufnahme/aktion", aufnahme_aktion)
     app.router.add_get("/api/aufnahme/vorschlaege", aufnahme_vorschlaege)
+
+    async def aufnahme_freie_auswahl(request):
+        await dienst.begriffe_aktualisieren()
+        try:
+            anzahl = max(3, min(60, int(request.query.get("anzahl", 20))))
+        except ValueError:
+            anzahl = 20
+        return web.json_response(await dienst.freie_auswahl(anzahl))
+
+    app.router.add_get("/api/aufnahme/freie_auswahl", aufnahme_freie_auswahl)
     app.router.add_get("/api/intents", intents_status)
     app.router.add_get("/api/satelliten", satelliten)
     app.router.add_post("/api/training/zuordnen", training_zuordnen)

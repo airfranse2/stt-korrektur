@@ -149,6 +149,14 @@ mark { background: rgba(255, 193, 7, .3); color: inherit; border-radius: 2px; }
 .befehl-kopf { display: grid; grid-template-columns: 24px 150px minmax(0,1fr) 230px 230px; gap: 12px; align-items: center; padding: 10px 16px; cursor: pointer; }
 .befehl { border-top: 1px solid var(--linie); }
 .befehl:first-child { border-top: 0; }
+.frei-box { border: 1px solid var(--linie); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.frei-bereich { margin: 6px 0 2px; font-size: 12px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; }
+.frei-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.frei-chips label { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--linie); border-radius: 999px;
+  padding: 3px 10px; font-size: 13px; cursor: pointer; background: var(--karte); }
+.frei-chips label:has(input:checked) { background: var(--marke-hell); border-color: var(--marke); color: var(--marke); }
+.frei-chips input { margin: 0; }
+.frei-chips .n { color: var(--text2); font-size: 12px; }
 .infokarte { grid-column: 1 / -1; }
 .infokarte .karte-kopf h3::before { content: "ℹ "; color: var(--marke); }
 .info-text { font-size: 13.5px; line-height: 1.5; }
@@ -323,9 +331,20 @@ mark { background: rgba(255, 193, 7, .3); color: inherit; border-radius: 2px; }
           <div id="a-schwerpunkt" class="hinweis" style="margin-bottom:8px"></div>
           <div class="reihe" style="margin-bottom:8px">
             <button class="btn subtil klein" id="a-frei-knopf">Freie Runde …</button>
-            <span id="a-frei" class="reihe" hidden style="flex:1">
-              <input type="text" id="a-filter" placeholder="Nur Sätze mit … z. B. licht, lampe" style="flex:1;min-width:160px">
-              <button class="btn" id="a-vorschlag">Alle Sätze zusammenstellen</button></span></div>
+          </div>
+          <div id="a-frei" class="frei-box" hidden>
+            <div class="hinweis" style="margin-bottom:6px">Wähle aus, welche Befehle du gezielt üben willst – z. B. nur die Mediensteuerung.
+              Ohne Auswahl kommen alle Sätze in Frage. Wiederholungen legt das Add-on wie immer selbst fest.</div>
+            <div id="a-frei-liste"><div class="hinweis">wird geladen …</div></div>
+            <div class="reihe" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+              <input type="text" id="a-filter" placeholder="zusätzlich nur Sätze mit … (z. B. lauter, playlist)" style="flex:1;min-width:180px">
+              <label class="hinweis reihe" style="gap:6px">höchstens <input type="number" id="a-frei-anzahl" min="3" max="60" value="20" style="width:64px"> Sätze je Gruppe/Gerät</label>
+            </div>
+            <div class="reihe" style="margin-top:8px;gap:8px">
+              <button class="btn primaer" id="a-vorschlag">Sätze zusammenstellen</button>
+              <button class="btn subtil klein" id="a-frei-keine">Auswahl aufheben</button>
+              <span class="hinweis" id="a-frei-info"></span></div>
+          </div>
           <div class="hinweis" style="margin-bottom:6px">Einer pro Zeile – was nicht passt, einfach löschen.</div>
           <textarea id="a-saetze" rows="14" placeholder="Couchlicht ein&#10;Couchlicht aus&#10;Ganglicht ein"></textarea>
           <div class="reihe" style="margin-top:6px"><button class="btn subtil klein" id="a-herkunft-knopf" hidden>Woher kommen diese Sätze?</button></div>
@@ -1824,7 +1843,39 @@ function anzahlZeigen() {
 }
 let rundeWdh = null;   // Wiederholungen je Satz aus „Nächste Runde“
 $("#a-saetze").addEventListener("input", () => { anzahlZeigen(); });
-$("#a-frei-knopf").onclick = () => { $("#a-frei").hidden = !$("#a-frei").hidden; };
+// ---------- Freie Runde: gezielt Befehlsgruppen, Medien, Automationen oder Geräte üben
+let freiDaten = null;
+const freiGewaehlt = new Set(lsLesen("frei_auswahl", []));
+async function freiLaden() {
+  $("#a-frei-liste").innerHTML = `<div class="hinweis">wird geladen …</div>`;
+  try { freiDaten = await api("aufnahme/freie_auswahl?anzahl=" + (Number($("#a-frei-anzahl").value) || 20)); }
+  catch (err) { $("#a-frei-liste").textContent = "Fehler: " + err.message; return; }
+  const bereiche = {}; freiDaten.auswahl.forEach(a => (bereiche[a.bereich] ||= []).push(a));
+  const chips = liste => `<div class="frei-chips">${liste.map(a => `<label><input type="checkbox" data-frei="${esc(a.id)}" ${freiGewaehlt.has(a.id) ? "checked" : ""}>
+    ${esc(a.titel)} <span class="n">${a.anzahl}</span></label>`).join("")}</div>`;
+  $("#a-frei-liste").innerHTML = Object.entries(bereiche).map(([b, liste]) => b.endsWith("einzeln")
+    ? `<details style="margin-top:6px"><summary class="frei-bereich" style="cursor:pointer">${esc(b)} (${liste.length})</summary>${chips(liste)}</details>`
+    : `<div class="frei-bereich">${esc(b)}</div>${chips(liste)}`).join("");
+  freiInfo();
+}
+function freiTreffer() {
+  if (!freiDaten) return [];
+  const b = $("#a-filter").value.split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  return freiDaten.saetze.filter(z => (!freiGewaehlt.size || z.auswahl.some(id => freiGewaehlt.has(id)))
+    && (!b.length || b.some(x => z.satz.toLowerCase().includes(x))));
+}
+function freiInfo() {
+  $("#a-frei-info").textContent = freiDaten ? `${freiTreffer().length} Sätze${freiGewaehlt.size ? ` aus ${freiGewaehlt.size} Auswahl${freiGewaehlt.size === 1 ? "" : "en"}` : " (alle)"}` : "";
+}
+$("#a-frei-knopf").onclick = () => { $("#a-frei").hidden = !$("#a-frei").hidden; if (!$("#a-frei").hidden && !freiDaten) freiLaden(); };
+$("#a-frei-liste").addEventListener("change", ev => {
+  const id = ev.target.dataset.frei; if (!id) return;
+  ev.target.checked ? freiGewaehlt.add(id) : freiGewaehlt.delete(id);
+  lsSchreiben("frei_auswahl", [...freiGewaehlt]); freiInfo();
+});
+$("#a-frei-keine").onclick = () => { freiGewaehlt.clear(); lsSchreiben("frei_auswahl", []); $$("#a-frei-liste [data-frei]").forEach(c => c.checked = false); freiInfo(); };
+$("#a-frei-anzahl").onchange = () => freiLaden();
+$("#a-filter").addEventListener("input", freiInfo);
 $("#a-naechste").onclick = async () => {
   const person = $(".a-person").value, echo = $(".a-echo").value;
   if (!person || !echo) { melden("Bitte rechts auswählen, wer spricht und an welchem Echo"); return; }
@@ -1847,23 +1898,18 @@ $("#a-naechste").onclick = async () => {
   finally { k.disabled = false; k.textContent = "Nächste Runde zusammenstellen"; }
 };
 $("#a-vorschlag").onclick = async () => {
-  const k = $("#a-vorschlag"); k.disabled = true; k.textContent = "Lade aktuelle Automationen …";
-  let alle;
   rundeWdh = null; $("#a-schwerpunkt").innerHTML = "";
-  try { alle = (await api("aufnahme/vorschlaege?anzahl=10")).saetze; }
-  catch (err) { melden("Fehler: " + err.message); return; }
-  finally { k.disabled = false; k.textContent = "Zusammenstellen"; }
-  const b = $("#a-filter").value.split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean);
-  const treffer = alle.filter(z => !b.length || b.some(x => z.satz.toLowerCase().includes(x)));
+  if (!freiDaten) await freiLaden();
+  const treffer = freiTreffer();
+  if (!treffer.length) { melden("Keine Sätze für diese Auswahl"); return; }
   if ($("#a-saetze").value.trim() && !confirm("Die Liste wird ersetzt. Weiter?")) return;
   $("#a-saetze").value = treffer.map(z => z.satz).join("\n");
-  anzahlZeigen();
   const gruppen = {}; treffer.forEach(z => (gruppen[z.quelle || "unbekannt"] ||= []).push(z.satz));
   $("#a-herkunft").innerHTML = Object.entries(gruppen).map(([q, s]) => `<div style="margin-top:6px"><b>${esc(q)}</b> – ${s.length} Sätze<br>${
     s.slice(0, 4).map(esc).join(" · ")}${s.length > 4 ? " · …" : ""}</div>`).join("");
-  $("#a-herkunft-knopf").hidden = !treffer.length; $("#a-herkunft").hidden = true;
-  if (!treffer.length) { $("#a-anzahl").textContent = b.length ? `Kein Satz enthält „${$("#a-filter").value.trim()}“` : "Keine Sätze – Einstellungen → Geräte und Namen prüfen"; return; }
-  melden(`${treffer.length} von ${alle.length} Sätzen zusammengestellt`);
+  $("#a-herkunft-knopf").hidden = false; $("#a-herkunft").hidden = true;
+  anzahlZeigen();
+  melden(`${treffer.length} Sätze zusammengestellt`);
 };
 $("#a-herkunft-knopf").onclick = () => $("#a-herkunft").hidden = !$("#a-herkunft").hidden;
 $("#a-start").onclick = async () => {

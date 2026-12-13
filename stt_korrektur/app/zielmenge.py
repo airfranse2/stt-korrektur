@@ -95,12 +95,15 @@ class Einordner:
     Längere Namen zuerst (Best Songs STS V2 vor Best Songs STS vor Best Songs)."""
 
     def __init__(self, einheiten: list[dict]):
-        namen = []
+        namen, kurz = [], []
         for e in einheiten:
             for n in e["namen"]:
                 if len(_n(n)) >= 3:
                     namen.append((0 if e["art"] == "medien" else 1, -len(_n(n)), _n(n), e["key"]))
+                elif _n(n) and e["art"] == "medien":   # kurze Sendernamen („Ö3“, „FM4“) nur als ganzes Wort
+                    kurz.append((re.compile(r"(?<!\w)" + re.escape(" ".join(n.lower().split())) + r"(?!\w)"), e["key"]))
         self.namen = sorted(namen)
+        self.kurz = kurz
         aktiv = {e["key"] for e in einheiten}
         self.gruppen = [(g, re.compile(m)) for g, m in GRUPPE_MUSTER if "gruppe:" + g in aktiv]
         # eigene Satzformen der Gruppen (Platzhalter = beliebiger Text) – genauer als die Stichwort-Muster
@@ -155,6 +158,9 @@ class Einordner:
         n = _n(satz)
         for _rang, _laenge, name, key in self.namen:
             if name in n:
+                return key
+        for muster, key in self.kurz:
+            if muster.search((satz or "").lower()):
                 return key
         key = self._vorlage(satz)   # Sätze mit Platzhaltern aus Automationen / Node-RED
         if key:

@@ -216,6 +216,20 @@ Einzelne Klicks, Räuspern oder Signaltöne reichen nicht, und nach „Alexa“ 
 werden wie der Rest des Aktivierungsworts (leise Geräusche im Hintergrund zählen nicht). Sonst geht nichts an die Spracherkennung, im Verlauf steht „kein Text – keine Sprache erkannt“, die Aufnahme
 wird zum Nachhören gespeichert. Abschaltbar unter Einstellungen → Sprache → „Aufnahmen ohne Sprache verwerfen“.
 
+## Freie Runde mit Auswahl (ab 2.37.0)
+
+Unter **Training → Neue Runde → Freie Runde …** wählst du gezielt aus, welche Befehle du üben willst:
+
+- **Befehlsgruppen**, z. B. Medien: Navigation, Medien: Lautstärke, Timer, Wecker
+- **Medien abspielen**, also Playlists, Radiosender und Künstler
+- **Automationen**, einschließlich Node-RED
+- **Geräte** nach Art: Lichter, Schalter, Rollläden
+- **Einzelne Geräte und einzelne Mediennamen**, jeweils aufklappbar
+
+Bei jeder Auswahl steht, wie viele Sätze dazugehören. Ohne Auswahl kommen alle Sätze in Frage. Zusätzlich lässt sich weiter nach Wörtern filtern. Unter „höchstens … Sätze je Gruppe/Gerät“ legst du fest, wie viele Sätze je Gruppe oder Gerät gezogen werden (3 bis 60). Deine Auswahl bleibt gespeichert. Die Wiederholungen legt das Add-on wie immer selbst fest.
+
+Kurze Sendernamen wie „Ö3“ oder „FM4“ werden jetzt als ganzes Wort erkannt und richtig zugeordnet.
+
 ## Node-RED-Sentence-Nodes (ab 2.36.0)
 
 Ab 2.36.1 ordnen der Abgleich mit Home Assistant und der Trainingsplan auch Sätze mit Platzhaltern richtig zu, z. B. „wie warm ist es im Wohnzimmer“ zur Vorlage „wie warm ist es [im] {raum}“. Das gilt für Automationen und für Node-RED-Nodes. Dafür verwendet das Add-on hassil, also dieselbe Bibliothek, mit der Home Assistant diese Sätze erkennt. Vorlagen, die auf Regeln von Home Assistant verweisen (`<name>`, `<area>` …), werden dabei übersprungen.
