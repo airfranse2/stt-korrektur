@@ -114,7 +114,9 @@ Whisper ist auf allgemeines Deutsch trainiert. Eure Gerätenamen, euren Dialekt 
 
 ### Vom Aufnehmen zum eigenen Modell
 
-Die Aufnahmen mit feststehendem Text landen samt Textliste (`metadata.csv`) automatisch in Google Drive. Das **Trainingsprogramm für Windows** (NVIDIA-Grafikkarte) holt sie über „Google Drive für Desktop“ ab, trainiert whisper-small (LoRA) und vergleicht am Ende auf euren echten Alltagsbefehlen, wie oft das alte und das neue Modell richtig lagen – getrennt nach Geräten, schwierigen Fällen und „Kein Befehl“. Das fertige Modell (CTranslate2) kopierst du in den Ordner des Whisper-Add-ons (`addon_configs/core_whisper`) und trägst es dort als eigenes Modell ein.
+Die Aufnahmen mit feststehendem Text landen samt Textliste (`metadata.csv`) automatisch in Google Drive. Das **Trainingsprogramm für Windows** (NVIDIA-Grafikkarte) holt sie über „Google Drive für Desktop“ ab, trainiert whisper-small (LoRA) mit höchstens 8 Aufnahmen pro Satz, damit oft aufgenommene Befehle nicht überwiegen, und mischt 200 allgemeine deutsche Aufnahmen (Google FLEURS) dazu, damit normales Deutsch nicht verlernt wird. Am Ende misst es auf euren echten Alltagsbefehlen das Original small, euer bisheriges eigenes Modell und das neue – getrennt nach Geräten, Echos und Personen, mit Empfehlung, ob sich das Installieren lohnt. Zahlwörter, alte/neue Rechtschreibung und Satzzeichen zählen dabei nicht als Fehler, und verdächtige Beschriftungen werden als „Beschriftung prüfen?“ markiert. Das fertige Modell (CTranslate2) kopierst du in den Ordner des Whisper-Add-ons (`addon_configs/core_whisper`) und trägst es dort als eigenes Modell ein.
+
+Zum Testen von Geschwindigkeit und größeren Modellen enthält das Trainingsprogramm außerdem einen **Whisper-Server für den PC** (`start_whisper_server.bat`): Er bietet dein eigenes Modell oder large-v3-turbo, large-v3, medium bzw. small auf der Grafikkarte über das Wyoming-Protokoll an. In Home Assistant bindest du ihn als Wyoming-Integration ein und wählst ihn in STT-Korrektur unter „Weiterleiten an“. Rechenzeit und Text jedes Befehls stehen im Fenster und in `ergebnisse/server_zeiten.csv`.
 
 ---
 

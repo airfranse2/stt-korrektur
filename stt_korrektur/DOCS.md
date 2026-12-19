@@ -334,3 +334,25 @@ nichts auszugeben, statt einen Befehl zu erfinden. Die Hälfte bleibt zum Messen
 „Kein Befehl“, wie oft das Modell trotzdem etwas erkennt. Von der Sprachprüfung verworfene Aufnahmen werden automatisch
 als „kein Befehl“ übernommen. Training → Trainingsdaten: „unbrauchbare Alltagsaufnahmen als ‚kein Befehl‘ übernehmen“
 für den Altbestand (Trainingsaufnahmen bleiben unbrauchbar).
+
+## Trainingsprogramm: fairerer Vergleich und bisheriges Modell (ab 2.37.1)
+
+- Bericht vergleicht drei Modelle auf denselben Testaufnahmen: small, bisheriges eigenes Modell (neuestes in
+  `ergebnisse`, oder `--bisher <Ordner>`) und das neue – mit Empfehlung „installieren“ / „behalten“.
+- Als richtig zählt ein Satz auch bei Zahlwort/Ziffer („zwei“ = „2“), alter/neuer Rechtschreibung
+  („Rolladen“ = „Rollladen“, „ß“ = „ss“), „vorn/vorne“, „Stop/Stopp“, Satzzeichen und Zusammenschreibung.
+- „Noch falsch erkannt“ zeigt zusätzlich, was das bisherige Modell gehört hat, und markiert „Beschriftung prüfen?“,
+  wenn das neue Modell einen bekannten Trainingssatz erkennt, der beschriftete Text aber keiner ist (z. B. Tippfehler),
+  oder wenn alle Modelle übereinstimmend etwas anderes hören.
+- Höchstens 8 Trainingsaufnahmen pro Satz (`--pro-satz`, 0 = alle), reihum über Person × Echo ausgewählt;
+  schwere Alltagsfälle und „kein Befehl“ bleiben vollständig.
+- Daten-Abschnitt nennt die beigemischten allgemeinen FLEURS-Aufnahmen.
+- Neue Programmversion in denselben Ordner entpacken, damit `.venv` und `ergebnisse` erhalten bleiben.
+
+## Whisper-Server auf dem PC (ab 2.37.2)
+
+- Trainingsprogramm enthält `start_whisper_server.bat` / `whisper_server.py`: Wyoming-STT-Server auf der Grafikkarte,
+  nutzt die vorhandene Python-Umgebung. Modelle: eigenes (neuestes in `ergebnisse`, Port 10300), large-v3-turbo (10301),
+  large-v3 (10302), medium (10303), small (10304) oder `--modell <Ordner>` (10305); `--port`, `--geraet cpu`, `--beam`.
+- In Home Assistant als Wyoming-Integration einbinden und in STT-Korrektur unter „Weiterleiten an“ wählen.
+- Protokoll je Befehl (Audiolänge, Rechenzeit, Text) im Fenster und in `ergebnisse/server_zeiten.csv`.

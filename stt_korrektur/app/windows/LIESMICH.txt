@@ -21,17 +21,28 @@ Voraussetzungen
 So geht's
 ---------
 1. Diesen Ordner irgendwohin entpacken, z. B. C:\STT-Training
+   Bei einer neueren Programmversion in DENSELBEN Ordner entpacken und vorhandene Dateien ersetzen:
+   dann bleiben die Python-Umgebung (.venv) und der Ordner „ergebnisse“ mit deinen bisherigen Modellen erhalten.
 2. Doppelklick auf  daten_pruefen.bat  → Ordner mit metadata.csv angeben.
    Zeigt, wie viele Aufnahmen fürs Training und wie viele Alltagsbefehle zum Testen da sind.
    Der erste Start richtet Python ein (einmalig, dauert einige Minuten).
 3. Doppelklick auf  start_training.bat  → wieder den Ordner angeben.
    Dauer bei ~1000 Trainingsaufnahmen auf der RTX 4060: grob 20–40 Minuten.
-   Das Programm misst zuerst das Original „small“, trainiert, wandelt um und misst danach das eigene Modell.
+   Das Programm misst zuerst das Original „small“ und dein bisheriges eigenes Modell (das neueste im Ordner
+   „ergebnisse“), trainiert, wandelt um und misst danach das neue Modell – alle auf denselben Testaufnahmen.
 4. Ergebnis im Ordner  ergebnisse\<Datum-Uhrzeit>\ :
-     bericht.md                         Vergleich vorher/nachher, nach Gerät, Echo und Person,
-                                        dazu die Sätze, die noch falsch erkannt werden
+     bericht.md                         Vergleich small / bisheriges / neues Modell mit Empfehlung,
+                                        nach Gerät, Echo und Person, dazu die Sätze, die noch falsch
+                                        erkannt werden – mit Hinweis „Beschriftung prüfen?“, wenn eher
+                                        der beschriftete Text falsch ist als das Modell
      stt-small-eigen-int8\              das Modell für faster-whisper
      stt-small-eigen-int8.zip           dasselbe als ZIP
+
+Vergleich
+---------
+Als richtig zählt ein Satz, wenn er bis auf Groß/klein, Satzzeichen, Zusammenschreibung („Gang Licht“ =
+„Ganglicht“), Zahlwörter („zwei“ = „2“) und alte/neue Rechtschreibung („Rolladen“ = „Rollladen“, „vorn“ =
+„vorne“) übereinstimmt – so, wie es auch in Home Assistant dasselbe bewirkt.
 
 Optionen (start_training.bat --option wert)
 ------------------------------------------
@@ -40,6 +51,11 @@ Optionen (start_training.bat --option wert)
   --batch 2                  kleiner (bei Speicherfehlern halbiert das Programm selbst)
   --allgemein 0              keine allgemeinen deutschen Aufnahmen beimischen
                              (Standard: 200 aus Google FLEURS, gegen Verlernen von normalem Deutsch)
+  --pro-satz 8               höchstens 8 Trainingsaufnahmen pro Satz (0 = alle). Verhindert, dass oft
+                             aufgenommene Befehle das Modell in ihre Richtung ziehen.
+                             Schwere Alltagsfälle und „kein Befehl“ bleiben immer alle drin.
+  --bisher ergebnisse\20261213-1959\stt-small-eigen-int8   bestimmtes bisheriges Modell vergleichen
+                             (Standard „auto“ = neuestes in ergebnisse, „aus“ = keins)
   --fortsetzen ergebnisse\20261211-2149   Training fertig, aber Umwandeln/Messen abgebrochen:
                              nur diese Schritte nachholen
   --basis openai/whisper-medium   medium statt small trainieren (langsamer, nur zum Vergleich)
@@ -58,6 +74,27 @@ Wie es dorthin kommt, hängt von der Version deines Whisper-Add-ons ab (eigener 
 Hugging Face). Das klären wir gemeinsam, sobald das erste Modell fertig ist und der Bericht zeigt,
 dass es besser ist. Danach in STT-Korrektur unter Einstellungen → Sprache das Feld „Modell“ ändern,
 damit die Auswertung weiß, welches Modell lief.
+
+Whisper auf dem PC für Home Assistant (Geschwindigkeit/Qualität testen)
+------------------------------------------------------------------------
+Doppelklick auf  start_whisper_server.bat  → Modell wählen:
+  1) eigen            Port 10300   dein neuestes eigenes Modell aus „ergebnisse“
+  2) large-v3-turbo   Port 10301   (~1,6 GB Download beim ersten Start)
+  3) large-v3         Port 10302   (~3 GB)
+  4) medium           Port 10303
+  5) small            Port 10304   Original vor dem Training
+Mehrere Modelle gleichzeitig: die bat-Datei mehrfach starten (jedes Modell hat seinen Port).
+Fragt Windows nach der Firewall: „Zugriff zulassen“ für private Netzwerke. Sonst als Administrator:
+  netsh advfirewall firewall add rule name="Whisper PC" dir=in action=allow protocol=TCP localport=10300-10305
+
+In Home Assistant: Einstellungen → Geräte & Dienste → Integration hinzufügen → „Wyoming Protocol“,
+Host = IP des PCs (zeigt das Fenster an), Port wie oben. Danach in STT-Korrektur unter
+Einstellungen → Sprache bei „Weiterleiten an“ die neue Spracherkennung wählen – und das Feld „Modell“
+anpassen. Zurück: wieder „faster-whisper“ (das Add-on) wählen.
+Qualität ohne Umstellen vergleichen: im Add-on bei einem Befehl „🔍 Testen“ → alle Spracherkennungen.
+Das Fenster zeigt pro Befehl Audiolänge, Rechenzeit und Text; alles steht auch in
+ergebnisse\server_zeiten.csv (für Excel).
+Achtung: Ist der PC aus oder im Ruhezustand, kommt über diese Spracherkennung kein Befehl durch.
 
 Datenschutz
 -----------

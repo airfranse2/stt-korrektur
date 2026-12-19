@@ -31,11 +31,28 @@ SR = 16000
 # ---------------------------------------------------------------------------------------- Texte
 
 
+ZAHLWOERTER = {w: str(i) for i, w in enumerate(
+    "null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn "
+    "sechzehn siebzehn achtzehn neunzehn zwanzig".split())}
+ZAHLWOERTER.update({"zwo": "2", "dreißig": "30", "vierzig": "40", "fünfzig": "50", "sechzig": "60",
+                    "siebzig": "70", "achtzig": "80", "neunzig": "90", "hundert": "100", "einhundert": "100"})
+# gleichwertige Schreibweisen – das Ergebnis in Home Assistant ist dasselbe („ein“/„eine“ bleiben Wörter)
+SCHREIBWEISEN = {"vorne": "vorn", "gerne": "gern", "okay": "ok", "stop": "stopp"}
+
+
 def normalisieren(text: str) -> str:
-    """Vergleichsform für die Auswertung: klein, ohne Satzzeichen, Prozent einheitlich."""
-    t = (text or "").lower().replace("%", " prozent ")
+    """Vergleichsform für die Auswertung: klein, ohne Satzzeichen, Prozent einheitlich, Zahlwörter als Ziffern
+    („zwei“ = „2“), alte/neue Rechtschreibung gleich („Rolladen“ = „Rollladen“, „ß“ = „ss“)."""
+    t = (text or "").lower().replace("%", " prozent ").replace("ß", "ss")
     t = re.sub(r"[^\w\s]", " ", t)
-    return " ".join(t.split())
+    t = re.sub(r"(\w)\1\1+", r"\1\1", t)   # dreifache Buchstaben: Rollladen → rolladen (wie alte Schreibweise)
+    woerter = [ZAHLWOERTER.get(w.replace("ss", "ß"), ZAHLWOERTER.get(w, w)) for w in t.split()]
+    return " ".join(SCHREIBWEISEN.get(w, w) for w in woerter)
+
+
+def satzform(text: str) -> str:
+    """Wie normalisieren, zusätzlich ohne Leerzeichen („Gang Licht“ = „Ganglicht“, das Add-on vereinheitlicht das)."""
+    return normalisieren(text).replace(" ", "")
 
 
 def wortfehler(ref: str, hyp: str) -> tuple[int, int]:
@@ -96,9 +113,8 @@ def aufteilen(zeilen: list[dict], seed: int = 1) -> tuple[list[dict], list[dict]
     test += [z for z in kein if z["file_name"] not in kein_training]
     # Schwere Alltagsfälle: Whisper hat etwas anderes gehört als gesagt wurde (z. B. „Fernsehlicht“ → „Couchlicht“).
     # Die Hälfte davon geht ins Training (echte Bedingungen: Abstand, Fernseher …), die andere bleibt im Test.
-    zusammen = lambda t: normalisieren(t).replace(" ", "")
     schwer = sorted((z for z in test if z.get("transcription") and z.get("stt")
-                     and zusammen(z["stt"]) != zusammen(z["transcription"])),
+                     and satzform(z["stt"]) != satzform(z["transcription"])),
                     key=lambda z: z["file_name"])
     ins_training = {z["file_name"] for z in schwer[::2]}
     for z in schwer:
@@ -113,6 +129,47 @@ def aufteilen(zeilen: list[dict], seed: int = 1) -> tuple[list[dict], list[dict]
     valid = [z for z in train if ist_valid(z)]
     train = [z for z in train if not ist_valid(z)]
     return train, valid, test
+
+
+def begrenzen(train: list[dict], maximal: int, seed: int = 1) -> tuple[list[dict], int]:
+    """Höchstens „maximal“ Aufnahmen pro Satz, damit häufig aufgenommene Befehle (z. B. Medien-Navigation)
+    das Modell nicht in ihre Richtung ziehen. Schwere Alltagsfälle und „kein Befehl“ bleiben immer drin.
+    Ausgewählt wird reihum über Person × Echo – seltene Kombinationen zuerst, damit die Vielfalt bleibt."""
+    if maximal <= 0:
+        return train, 0
+    je_satz = defaultdict(list)
+    for z in train:
+        je_satz[satzform(z.get("transcription", ""))].append(z)
+    aus, weg = [], 0
+    for satz, liste in je_satz.items():
+        if not satz or len(liste) <= maximal:
+            aus += liste
+            continue
+        fest = [z for z in liste if z.get("schwer")]
+        je = defaultdict(list)
+        for z in sorted((z for z in liste if not z.get("schwer")), key=lambda z: z["file_name"]):
+            je[(z.get("person", ""), z.get("echo", ""))].append(z)
+        rnd = random.Random(f"{seed}:{satz}")
+        reihen = sorted(je.values(), key=lambda l: (len(l), l[0]["file_name"]))
+        for l in reihen:
+            rnd.shuffle(l)
+        gewaehlt = []
+        while len(fest) + len(gewaehlt) < maximal and any(reihen):
+            for l in reihen:
+                if l and len(fest) + len(gewaehlt) < maximal:
+                    gewaehlt.append(l.pop())
+        aus += fest + gewaehlt
+        weg += len(liste) - len(fest) - len(gewaehlt)
+    return aus, weg
+
+
+def bisheriges_modell(ergebnisse: Path, ausser: Path | None = None) -> Path | None:
+    """Neuestes fertiges eigenes Modell aus früheren Läufen (ergebnisse/<Datum>/stt-…-eigen-int8)."""
+    if not ergebnisse.is_dir():
+        return None
+    kandidaten = [m for m in ergebnisse.glob("*/stt-*-eigen-int8") if (m / "model.bin").is_file()
+                  and (ausser is None or m.parent.resolve() != ausser.resolve())]
+    return max(kandidaten, key=lambda m: m.parent.name) if kandidaten else None
 
 
 def uebersicht(name: str, zeilen: list[dict]) -> str:
@@ -182,7 +239,7 @@ def auswerten(modell: str, test: list[dict], geraet: str, beam: int = 5) -> dict
         ergebnisse.append({**{k: z.get(k, "") for k in ("file_name", "transcription", "einheit", "echo", "person")},
                            "erkannt": hyp, "fehler": f, "woerter": n,
                            # „Gang Licht“ = „Ganglicht“: Zusammenschreibung zählt nicht als Fehler (das Add-on vereinheitlicht sie)
-                           "richtig": normalisieren(hyp).replace(" ", "") == normalisieren(z["transcription"]).replace(" ", "")})
+                           "richtig": satzform(hyp) == satzform(z["transcription"])})
         if i % 25 == 0:
             print(f"   {i}/{len(test)} …", flush=True)
     dauer = time.time() - start
@@ -237,6 +294,7 @@ def trainieren(args, train: list[dict], valid: list[dict], ausgabe: Path) -> Pat
     model.print_trainable_parameters()
 
     allgemein = allgemeine_aufnahmen(args.allgemein) if args.allgemein else []
+    args.allgemein_genutzt = len(allgemein)
     if allgemein:
         print(f"   + {len(allgemein)} allgemeine deutsche Aufnahmen gegen Vergessen")
 
@@ -352,26 +410,78 @@ def umwandeln(hf: Path, ziel: Path) -> None:
 
 
 def bericht(pfad: Path, args, train, valid, test, messungen: list[dict], modell_ordner: Path | None) -> None:
+    daten = [uebersicht("Training", train)]
+    if getattr(args, "begrenzt_weg", 0):
+        daten.append(f"   begrenzt: höchstens {args.pro_satz} Aufnahmen pro Satz – {args.begrenzt_weg} Aufnahmen häufiger "
+                     "Sätze weggelassen (schwere Alltagsfälle bleiben alle)")
+    genutzt = getattr(args, "allgemein_genutzt", None)
+    if genutzt:
+        daten.append(f"   + {genutzt} allgemeine deutsche Aufnahmen (Google FLEURS) gegen Verlernen")
+    elif genutzt == 0 and args.allgemein:
+        daten.append("   allgemeine deutsche Aufnahmen (FLEURS): nicht verfügbar – ohne trainiert")
     z = [f"# STT-Training {datetime.now():%d.%m.%Y %H:%M}", "",
          f"Basis: {args.basis} · Epochen {args.epochen} · LoRA r={args.lora_r} · Lernrate {args.lernrate}", "",
-         "## Daten", "", "```", uebersicht("Training", train), uebersicht("Validierung", valid),
+         "Vergleich: Groß/klein, Satzzeichen, Zusammenschreibung, Zahlwörter („zwei“ = „2“) und alte/neue "
+         "Rechtschreibung („Rolladen“ = „Rollladen“) zählen nicht als Fehler.", "",
+         "## Daten", "", "```", *daten, uebersicht("Validierung", valid),
          uebersicht("Test (Alltag)", test), "```", "", "## Ergebnis auf der Testmenge", "",
          "| Modell | Sätze richtig | Wortfehler (WER) | Sekunden pro Satz |", "|---|---|---|---|"]
     for m in messungen:
         z.append(f"| {m['modell']} | {m['richtig']} % | {m['wer']} % | {m['sek_pro_satz']} |")
-    if len(messungen) >= 2:
-        eigen, orig = messungen[-1], messungen[0]
-        diff = round(eigen["richtig"] - orig["richtig"], 1)
-        z += ["", f"**Eigenes Modell gegenüber {orig['modell']}: {'+' if diff >= 0 else ''}{diff} Prozentpunkte richtige Sätze.**"]
+    neu = next((m for m in messungen if m.get("neu")), None)
+    if neu and len(messungen) >= 2:
+        z.append("")
+        for m in messungen:
+            if m is neu:
+                continue
+            diff = round(neu["richtig"] - m["richtig"], 1)
+            z.append(f"**Neues Modell gegenüber {m['modell']}: {'+' if diff >= 0 else ''}{diff} Prozentpunkte richtige Sätze.**  ")
+        bisher = next((m for m in messungen if m.get("bisher")), None)
+        if bisher:
+            diff = neu["richtig"] - bisher["richtig"]
+            z += ["", "Empfehlung: " + (
+                "**neues Modell installieren** – es erkennt mehr Sätze richtig als das bisherige." if diff >= 1 else
+                "**bisheriges Modell behalten** – das neue ist schlechter." if diff <= -1 else
+                "beide etwa gleich gut – Installieren lohnt kaum; bei den Gruppen unten nachsehen, wo sie sich unterscheiden.")]
+        spalten = " | ".join(m["modell"] for m in messungen)
         for feld, titel in (("einheit", "Gerät / Name / Befehlsgruppe"), ("echo", "Echo"), ("person", "Person")):
-            z += ["", f"### Nach {titel}", "", f"| {titel} | Anzahl | {orig['modell']} | eigenes Modell |", "|---|---|---|---|"]
-            for k, v in sorted(eigen["gruppen"][feld].items(), key=lambda x: -x[1]["anzahl"]):
-                o = orig["gruppen"][feld].get(k, {"richtig": "–"})
-                z.append(f"| {k} | {v['anzahl']} | {o['richtig']} % | {v['richtig']} % |")
-        falsch = [e for e in eigen["einzeln"] if not e["richtig"]][:40]
-        if falsch:
-            z += ["", "### Noch falsch erkannt (eigenes Modell)", "", "| gesagt | erkannt |", "|---|---|"]
-            z += [f"| {e['transcription'] or '(nichts – kein Befehl)'} | {e['erkannt'] or '(nichts)'} |" for e in falsch]
+            z += ["", f"### Nach {titel}", "", f"| {titel} | Anzahl | {spalten} |", "|---|---|" + "---|" * len(messungen)]
+            for k, v in sorted(neu["gruppen"][feld].items(), key=lambda x: -x[1]["anzahl"]):
+                werte = []
+                for m in messungen:
+                    g = m["gruppen"][feld].get(k)
+                    werte.append(f"{g['richtig']} %" if g else "–")
+                z.append(f"| {k} | {v['anzahl']} | " + " | ".join(werte) + " |")
+    if neu:
+        # Beschriftung verdächtig: das neue Modell erkennt einen Trainingssatz, der beschriftete Text ist aber keiner –
+        # oder alle Modelle hören übereinstimmend etwas anderes als beschriftet
+        trainingssaetze = {satzform(t["transcription"]) for t in train if t.get("transcription")}
+        andere = [{e["file_name"]: satzform(e["erkannt"]) for e in m["einzeln"]} for m in messungen if m is not neu]
+        bisher_m = next((m for m in messungen if m.get("bisher")), None)
+        bisher_text = {e["file_name"]: e["erkannt"] for e in bisher_m["einzeln"]} if bisher_m else {}
+        falsch = [e for e in neu["einzeln"] if not e["richtig"]]
+        verdacht = 0
+        zeilen = []
+        for e in falsch[:50]:
+            hinweis = ""
+            if e["transcription"] and e["erkannt"]:
+                erkannt = satzform(e["erkannt"])
+                if (erkannt in trainingssaetze and satzform(e["transcription"]) not in trainingssaetze) or \
+                        (andere and all(a.get(e["file_name"]) == erkannt for a in andere)):
+                    hinweis, verdacht = "Beschriftung prüfen?", verdacht + 1
+            zelle = [e["transcription"] or "(nichts – kein Befehl)", e["erkannt"] or "(nichts)"]
+            if bisher_m:
+                zelle.append(bisher_text.get(e["file_name"]) or "(nichts)")
+            zeilen.append("| " + " | ".join(zelle + [hinweis]) + " |")
+        if zeilen:
+            z += ["", "### Noch falsch erkannt (neues Modell)", ""]
+            if verdacht:
+                z += [("1 davon sieht" if verdacht == 1 else f"{verdacht} davon sehen") + " nach einem Tippfehler oder falscher Beschriftung aus („Beschriftung prüfen?“) – "
+                      "im Add-on unter „Befehle“ nachsehen und korrigieren, sonst lernt das nächste Modell sie falsch.", ""]
+            z += ["| gesagt | erkannt (neu) |" + (" bisheriges Modell |" if bisher_m else "") + " Hinweis |",
+                  "|---|---|" + ("---|" if bisher_m else "") + "---|", *zeilen]
+            if len(falsch) > 50:
+                z.append(f"| … und {len(falsch) - 50} weitere | | " + ("| " if bisher_m else "") + "|")
     if modell_ordner:
         z += ["", "## Modell", "", f"Ordner: `{modell_ordner}` (faster-whisper, int8)",
               "Wie es ins Whisper-Add-on kommt, steht in der LIESMICH.txt."]
@@ -392,6 +502,10 @@ def main() -> None:
     ap.add_argument("--lernrate", type=float, default=5e-4)
     ap.add_argument("--lora-r", type=int, default=32)
     ap.add_argument("--allgemein", type=int, default=200, help="allgemeine deutsche Aufnahmen beimischen (0 = aus)")
+    ap.add_argument("--pro-satz", type=int, default=8,
+                    help="höchstens so viele Trainingsaufnahmen pro Satz (0 = alle) – verhindert, dass häufige Befehle dominieren")
+    ap.add_argument("--bisher", default="auto",
+                    help="bisheriges eigenes Modell zum Vergleich: Ordner, „auto“ (neuestes in ergebnisse) oder „aus“")
     ap.add_argument("--nur-pruefen", action="store_true", help="nur Daten prüfen und Aufteilung zeigen")
     ap.add_argument("--ohne-vergleich", action="store_true", help="Original-Modelle nicht messen (schneller)")
     ap.add_argument("--fortsetzen", help="Ergebnis-Ordner eines Laufs, dessen Training schon fertig ist "
@@ -405,8 +519,24 @@ def main() -> None:
     zeilen, fehlen = daten_laden(ordner)
     print(f"   {len(zeilen)} Aufnahmen gefunden" + (f", {fehlen} in metadata.csv ohne Datei (noch nicht synchronisiert?)" if fehlen else ""))
     train, valid, test = aufteilen(zeilen)
+    train, args.begrenzt_weg = begrenzen(train, args.pro_satz)
     print("\n2) Aufteilung\n" + "\n".join("   " + uebersicht(n, l).replace("\n", "\n   ")
                                          for n, l in (("Training", train), ("Validierung", valid), ("Test", test))))
+    if args.begrenzt_weg:
+        print(f"   begrenzt: höchstens {args.pro_satz} Aufnahmen pro Satz – {args.begrenzt_weg} Aufnahmen häufiger Sätze "
+              "weggelassen (ändern mit --pro-satz, 0 = alle)")
+    bisher = None
+    if args.bisher.lower() not in ("aus", "0", "nein"):
+        if args.bisher.lower() == "auto":
+            bisher = bisheriges_modell(Path(args.ausgabe), Path(args.fortsetzen) if args.fortsetzen else None)
+        elif (Path(args.bisher) / "model.bin").is_file():
+            bisher = Path(args.bisher)
+        else:
+            print(f"   Hinweis: in {args.bisher} liegt kein Modell (model.bin) – ohne bisheriges Modell")
+    if bisher:
+        print(f"   Bisheriges eigenes Modell zum Vergleich: {bisher}")
+    elif args.bisher.lower() == "auto":
+        print("   Kein bisheriges eigenes Modell gefunden (im Ordner ergebnisse) – angeben mit --bisher <Ordner>")
     if len(train) < 100:
         sys.exit("\nZu wenig Trainingsaufnahmen (mindestens 100, besser 500+). Erst weitere Runden aufnehmen.")
     if len(test) < 30:
@@ -437,6 +567,12 @@ def main() -> None:
             print(f"\n3) Vorher messen: Original {name} auf {len(test)} Testbefehlen")
             messungen.append(auswerten(name, test, geraet))
             print(f"   → {messungen[-1]['richtig']} % Sätze richtig, WER {messungen[-1]['wer']} %")
+    if test and bisher:
+        print(f"\n3) Vorher messen: bisheriges eigenes Modell ({bisher.parent.name}) auf {len(test)} Testbefehlen")
+        m = auswerten(str(bisher), test, geraet)
+        m["modell"], m["bisher"] = f"bisher ({bisher.parent.name})", True
+        messungen.append(m)
+        print(f"   → {m['richtig']} % Sätze richtig, WER {m['wer']} %")
 
     print(f"\n4) Trainieren: {args.basis}, {args.epochen} Epochen" + (" – übersprungen, schon fertig" if args.fortsetzen else ""))
     import gc
@@ -467,9 +603,13 @@ def main() -> None:
     if test:
         print(f"\n6) Nachher messen: eigenes Modell auf {len(test)} Testbefehlen")
         eigen = auswerten(str(ziel), test, geraet)
-        eigen["modell"] = "eigenes Modell"
+        eigen["modell"], eigen["neu"] = "neues Modell", True
         messungen.append(eigen)
         print(f"   → {eigen['richtig']} % Sätze richtig, WER {eigen['wer']} %")
+        for m in messungen:
+            if m.get("bisher"):
+                d = round(eigen["richtig"] - m["richtig"], 1)
+                print(f"   gegenüber bisherigem Modell: {'+' if d >= 0 else ''}{d} Prozentpunkte")
     bericht(ausgabe / "bericht.md", args, train, valid, test, messungen, ziel)
     (ausgabe / "messungen.json").write_text(json.dumps([{k: v for k, v in m.items() if k != "einzeln"} for m in messungen],
                                                        ensure_ascii=False, indent=1), encoding="utf-8")
